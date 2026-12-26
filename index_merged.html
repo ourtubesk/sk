@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OurTube</title>
+  <style>
+    :root {
+      --bg-page: #05070c;
+      --bg-surface: #0a0f18;
+      --bg-elevated: #101827;
+      --bg-hover: #172338;
+      --bg-active: #0c2449;
+      --border-light: #162236;
+      --border-medium: #1e3a66;
+      --text-primary: #f3f6fc;
+      --text-secondary: #a8b7cf;
+      --text-muted: #6b7d99;
+      --accent-blue: #1d6ef2;
+      --accent-blue-bright: #3b82f6;
+      --accent-blue-hover: #1558c7;
+      --accent-navy: #091b38;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.55);
+      --shadow-md: 0 14px 32px rgba(0, 0, 0, 0.8);
+      --header-height: 56px;
+      --sidebar-width: 240px;
+      --sidebar-collapsed-width: 72px;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+
+    button, input, select, textarea { font-family: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: transparent; }
+
+    /* Horná lišta (Header) */
+    .header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: var(--header-height);
+      background-color: rgba(5, 7, 12, 0.96);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      z-index: 100;
+      gap: 16px;
+    }
+
+    .header-left { display: flex; align-items: center; gap: 12px; min-width: 180px; }
+
+    .icon-btn {
+      width: 40px; height: 40px;
+      border-radius: var(--radius-pill);
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--text-primary);
+      transition: background-color 0.15s ease, color 0.15s ease;
+      position: relative;
+    }
+    .icon-btn:hover { background-color: var(--bg-elevated); color: var(--accent-blue-bright); }
+    .icon-btn.active { background-color: var(--bg-active); color: var(--accent-blue-bright); }
+
+    .logo {
+      display: inline-flex; align-items: center; gap: 8px;
+      text-decoration: none; color: var(--text-primary);
+      font-weight: 800; font-size: 1.18rem; letter-spacing: -0.02em; user-select: none;
+    }
+    .logo-mark {
+      width: 34px; height: 24px; border-radius: 7px;
+      background-color: #04060a; border: 2px solid var(--accent-blue);
+      box-shadow: 0 0 0 1px #0c2449, inset 0 0 8px rgba(29, 110, 242, 0.25);
+      color: var(--accent-blue-bright);
+      display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem;
+    }
+    .logo-wordmark .our { color: var(--accent-blue-bright); }
+    .logo-wordmark .tube { color: var(--text-primary); }
+    .logo-badge {
+      font-size: 0.68rem; font-weight: 700; color: var(--accent-blue-bright);
+      background-color: var(--accent-navy); border: 1px solid var(--border-medium);
+      padding: 1px 6px; border-radius: var(--radius-pill);
+    }
+
+    .header-center { display: flex; align-items: center; gap: 10px; flex: 1; max-width: 640px; }
+    .search-box {
+      display: flex; align-items: center; flex: 1; height: 40px;
+      background-color: var(--bg-surface); border: 1px solid var(--border-light);
+      border-radius: var(--radius-pill); overflow: hidden;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    .search-box:focus-within {
+      border-color: var(--accent-blue); background-color: #060911;
+      box-shadow: 0 0 0 2px rgba(29, 110, 242, 0.25);
+    }
+    .search-input { flex: 1; height: 100%; border: none; background: transparent; padding: 0 16px; font-size: 0.95rem; outline: none; }
+    .search-input::placeholder { color: var(--text-muted); }
+    .search-clear { padding: 0 8px; color: var(--text-muted); display: none; align-items: center; justify-content: center; }
+    .search-clear:hover { color: var(--text-primary); }
+    .search-clear.visible { display: inline-flex; }
+    .search-submit {
+      width: 56px; height: 100%; background-color: var(--bg-elevated);
+      border-left: 1px solid var(--border-light);
+      display: inline-flex; align-items: center; justify-content: center; color: var(--accent-blue-bright);
+    }
+    .search-submit:hover { background-color: var(--accent-blue); color: #ffffff; }
+
+    .header-right { display: flex; align-items: center; gap: 8px; }
+    .upload-pill {
+      height: 36px; padding: 0 14px; border-radius: var(--radius-pill);
+      background-color: #070d19; border: 1px solid var(--accent-blue); color: #e6f0ff;
+      font-size: 0.875rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .upload-pill:hover { background-color: var(--accent-blue); color: #ffffff; box-shadow: 0 0 12px rgba(29, 110, 242, 0.35); }
+    .notif-dot {
+      position: absolute; top: 8px; right: 9px; width: 8px; height: 8px;
+      border-radius: 50%; background-color: var(--danger); border: 2px solid var(--bg-page);
+      display: none;
+    }
+    .notif-badge-count {
+      position: absolute; top: 3px; right: 2px; min-width: 17px; height: 17px;
+      padding: 0 4px; border-radius: var(--radius-pill);
+      background-color: var(--danger); color: #fff;
+      font-size: 0.65rem; font-weight: 800; line-height: 17px; text-align: center;
+      border: 1.5px solid var(--bg-page);
+      display: none;
+    }
+    .avatar-btn {
+      width: 34px; height: 34px; border-radius: var(--radius-pill);
+      background: linear-gradient(145deg, #060911 0%, #0d264f 100%);
+      border: 1.5px solid var(--accent-blue); color: #ffffff;
+      font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+      margin-left: 4px; overflow: hidden;
+    }
+    .avatar-btn img { width: 100%; height: 100%; object-fit: cover; }
+
+    /* Shell */
+    .app-shell { display: flex; padding-top: var(--header-height); min-height: 100vh; }
+
+    .sidebar {
+      position: fixed; top: var(--header-height); left: 0; bottom: 0;
+      width: var(--sidebar-width); background-color: var(--bg-surface);
+      border-right: 1px solid var(--border-light); padding: 12px;
+      overflow-y: auto; transition: width 0.2s ease, transform 0.2s ease; z-index: 90;
+    }
+    .sidebar.collapsed { width: var(--sidebar-collapsed-width); padding: 12px 8px; }
+    .nav-group { display: flex; flex-direction: column; gap: 2px; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border-light); }
+    .nav-group:last-child { border-bottom: none; margin-bottom: 0; }
+    .nav-section-title { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); padding: 6px 12px; }
+    .sidebar.collapsed .nav-section-title { display: none; }
+    .nav-item {
+      width: 100%; height: 40px; padding: 0 12px; border-radius: var(--radius-sm);
+      display: flex; align-items: center; gap: 16px; font-size: 0.9rem; font-weight: 500;
+      color: var(--text-secondary); text-align: left; white-space: nowrap;
+    }
+    .nav-item:hover { background-color: var(--bg-elevated); color: var(--text-primary); }
+    .nav-item.active { background-color: var(--bg-active); border-left: 3px solid var(--accent-blue-bright); color: #ffffff; font-weight: 600; }
+    .sidebar.collapsed .nav-item { justify-content: center; padding: 0; gap: 0; }
+    .sidebar.collapsed .nav-item.active { border-left: none; box-shadow: inset 0 0 0 1px var(--accent-blue); }
+    .sidebar.collapsed .nav-label, .sidebar.collapsed .sidebar-empty-note { display: none; }
+    .sidebar-empty-note { font-size: 0.8rem; color: var(--text-muted); padding: 6px 12px; line-height: 1.4; }
+    .sub-channel-link { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: var(--radius-sm); color: var(--text-primary); font-size: 0.84rem; font-weight: 500; text-align: left; width: 100%; }
+    .sub-channel-link:hover { background-color: var(--bg-elevated); color: var(--accent-blue-bright); }
+
+    .main-content { flex: 1; margin-left: var(--sidebar-width); transition: margin-left 0.2s ease; min-width: 0; display: flex; flex-direction: column; background-color: var(--bg-page); }
+    .main-content.expanded { margin-left: var(--sidebar-collapsed-width); }
+
+    .category-bar {
+      position: sticky; top: var(--header-height);
+      background-color: rgba(5, 7, 12, 0.96); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-light); padding: 10px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; z-index: 80;
+    }
+    .category-bar.hidden { display: none; }
+    .chips-scroll { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .chips-scroll::-webkit-scrollbar { display: none; }
+    .chip {
+      height: 32px; padding: 0 14px; border-radius: var(--radius-sm);
+      background-color: var(--bg-elevated); border: 1px solid var(--border-light);
+      color: var(--text-secondary); font-size: 0.85rem; font-weight: 500; white-space: nowrap;
+    }
+    .chip:hover { background-color: var(--bg-hover); color: var(--text-primary); border-color: var(--border-medium); }
+    .chip.active { background-color: var(--accent-blue); border-color: var(--accent-blue-bright); color: #ffffff; font-weight: 600; }
+    .view-controls { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .view-btn { width: 32px; height: 32px; border-radius: var(--radius-sm); display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); background-color: var(--bg-surface); border: 1px solid var(--border-light); }
+    .view-btn.active { background-color: var(--bg-active); color: var(--accent-blue-bright); border-color: var(--accent-blue); }
+
+    .feed-container { padding: 24px; flex: 1; }
+    .status-banner {
+      background-color: var(--bg-surface); border: 1px solid var(--border-light);
+      border-left: 3px solid var(--accent-blue); border-radius: var(--radius-md);
+      padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: center;
+      justify-content: space-between; gap: 12px; font-size: 0.875rem; color: var(--text-secondary); flex-wrap: wrap;
+    }
+    .status-banner strong { color: var(--text-primary); }
+    .link-btn { color: var(--accent-blue-bright); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; font-size: 0.85rem; }
+
+    .matched-channels-box { background-color: var(--bg-surface); border: 1px solid var(--border-medium); border-radius: var(--radius-md); padding: 14px 16px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 10px; }
+    .matched-channels-list { display: flex; flex-wrap: wrap; gap: 10px; }
+    .channel-search-card { display: inline-flex; align-items: center; gap: 10px; background-color: var(--bg-elevated); border: 1px solid var(--border-light); border-radius: var(--radius-pill); padding: 6px 14px 6px 6px; font-size: 0.86rem; }
+    .channel-search-card:hover { border-color: var(--accent-blue-bright); background-color: var(--bg-hover); }
+
+    .empty-state { max-width: 560px; margin: 48px auto; padding: 40px 28px; background-color: var(--bg-surface); border: 1px dashed var(--border-medium); border-radius: 16px; text-align: center; box-shadow: var(--shadow-sm); }
+    .empty-icon { width: 68px; height: 54px; margin: 0 auto 18px; border-radius: 14px; background-color: #04060a; border: 2px solid var(--accent-blue); box-shadow: 0 0 18px rgba(29, 110, 242, 0.22); display: flex; align-items: center; justify-content: center; color: var(--accent-blue-bright); }
+    .empty-state h2 { font-size: 1.25rem; font-weight: 700; margin-bottom: 8px; }
+    .empty-state p { color: var(--text-secondary); font-size: 0.92rem; margin-bottom: 22px; }
+
+    .btn-primary { height: 40px; padding: 0 20px; border-radius: var(--radius-pill); background-color: var(--accent-blue); border: 1px solid var(--accent-blue-bright); color: #ffffff; font-size: 0.9rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn-primary:hover { background-color: var(--accent-blue-hover); }
+    .btn-secondary { height: 40px; padding: 0 18px; border-radius: var(--radius-pill); background-color: var(--bg-elevated); border: 1px solid var(--border-medium); color: var(--text-primary); font-size: 0.9rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn-secondary:hover { background-color: var(--bg-hover); }
+    .btn-sm { height: 32px; padding: 0 14px; font-size: 0.82rem; }
+    .btn-xs { height: 26px; padding: 0 10px; font-size: 0.76rem; }
+
+    .videos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 20px; }
+    .videos-grid.list-view { grid-template-columns: 1fr; max-width: 920px; }
+    .video-card { background-color: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-md); overflow: hidden; transition: box-shadow 0.15s ease, border-color 0.15s ease; display: flex; flex-direction: column; }
+    .video-card:hover { border-color: var(--accent-blue); box-shadow: var(--shadow-sm); }
+    .videos-grid.list-view .video-card { flex-direction: row; align-items: stretch; }
+    .thumb-placeholder { aspect-ratio: 16 / 9; background: linear-gradient(145deg, #04060a 0%, #0b1930 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--accent-blue-bright); position: relative; border-bottom: 1px solid var(--border-light); cursor: pointer; overflow: hidden; }
+    .thumb-placeholder.bit-thumb { aspect-ratio: 9 / 14; max-height: 360px; }
+    .thumb-placeholder .thumb-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+    .thumb-overlay-icon { position: relative; z-index: 1; width: 48px; height: 48px; border-radius: 50%; background: rgba(4, 6, 10, 0.72); border: 1px solid rgba(59, 130, 246, 0.65); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s ease; }
+    .thumb-placeholder:hover .thumb-overlay-icon { opacity: 1; }
+    .videos-grid.list-view .thumb-placeholder { width: 260px; flex-shrink: 0; border-bottom: none; border-right: 1px solid var(--border-light); }
+    .duration-tag { position: absolute; bottom: 8px; right: 8px; z-index: 2; background-color: rgba(4, 6, 10, 0.92); border: 1px solid var(--border-medium); color: var(--text-primary); font-size: 0.75rem; font-weight: 600; padding: 2px 6px; border-radius: 4px; }
+    .video-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .video-top-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .video-title { font-size: 0.98rem; font-weight: 600; color: var(--text-primary); line-height: 1.35; cursor: pointer; }
+    .video-title:hover { color: var(--accent-blue-bright); }
+    .video-meta { font-size: 0.82rem; color: var(--text-muted); }
+    .channel-inline-link { color: var(--text-secondary); font-weight: 600; text-decoration: none; }
+    .channel-inline-link:hover { color: var(--accent-blue-bright); text-decoration: underline; }
+    .video-desc { font-size: 0.84rem; color: var(--text-secondary); }
+    .video-actions { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border-light); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .action-pill { height: 30px; padding: 0 10px; border-radius: var(--radius-pill); background-color: var(--bg-elevated); border: 1px solid var(--border-light); font-size: 0.78rem; font-weight: 500; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 5px; }
+    .action-pill:hover { background-color: var(--bg-hover); color: var(--text-primary); border-color: var(--border-medium); }
+    .action-pill.active { background-color: var(--bg-active); color: var(--accent-blue-bright); border-color: var(--accent-blue); }
+
+    /* Bits */
+    .bits-shell { max-width: 920px; margin: 0 auto; display: flex; gap: 20px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+    .bits-player-column { display: flex; align-items: center; gap: 12px; }
+    .bits-frame { position: relative; width: min(390px, 88vw); aspect-ratio: 9 / 16; border-radius: 18px; overflow: hidden; background: #030508; border: 1px solid var(--border-medium); box-shadow: var(--shadow-md); display: flex; align-items: center; justify-content: center; }
+    .bits-frame video, .bits-frame img.bits-poster { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .bits-overlay-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 48px 68px 18px 16px; background: linear-gradient(to top, rgba(3, 5, 8, 0.92), transparent); z-index: 2; }
+    .bits-actions-rail { position: absolute; right: 10px; bottom: 20px; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .bits-rail-btn { width: 44px; height: 44px; border-radius: 50%; background: rgba(10, 15, 24, 0.85); border: 1px solid var(--border-medium); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 0.72rem; gap: 2px; }
+    .bits-rail-btn.active { background: var(--bg-active); border-color: var(--accent-blue-bright); color: var(--accent-blue-bright); }
+    .bits-nav-col { display: flex; flex-direction: column; gap: 10px; }
+    .bits-comments-panel { width: min(360px, 88vw); max-height: 640px; background: var(--bg-surface); border: 1px solid var(--border-light); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+
+    /* Stránka kanála */
+    .channel-page { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .channel-header-card { background-color: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 18px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .channel-big-avatar { width: 76px; height: 76px; border-radius: 50%; border: 2px solid var(--accent-blue-bright); background: linear-gradient(145deg, #091b38 0%, #1d6ef2 100%); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 800; color: #ffffff; overflow: hidden; flex-shrink: 0; }
+    .channel-big-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .panel-card { background-color: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+
+    /* Watch & Custom Video Player */
+    .watch-layout { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .watch-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .player-shell { background-color: #030508; border: 1px solid var(--border-medium); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-md); }
+    .player-stage { position: relative; aspect-ratio: 16 / 9; width: 100%; background: radial-gradient(circle at center, #0c1d38 0%, #030508 75%); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .player-stage video { width: 100%; height: 100%; object-fit: contain; display: block; transition: filter 0.2s ease, transform 0.2s ease; }
+    .player-stage video.quality-144p { filter: blur(2.6px) contrast(0.9); }
+    .player-stage video.quality-240p { filter: blur(1.8px) contrast(0.95); }
+    .player-stage video.quality-360p { filter: blur(1.0px); }
+    .player-stage video.quality-480p { filter: blur(0.45px); }
+    .player-stage video.quality-720p { filter: none; }
+    .player-stage video.quality-1080p { filter: contrast(1.03) saturate(1.04); }
+    .sim-player-overlay { position: relative; z-index: 2; text-align: center; padding: 24px; max-width: 520px; }
+    .sim-play-btn { width: 68px; height: 68px; border-radius: 50%; background-color: var(--accent-blue); border: 2px solid var(--accent-blue-bright); color: #ffffff; font-size: 1.4rem; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+    .seek-feedback-badge { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(5, 7, 12, 0.85); border: 1px solid var(--accent-blue-bright); color: #fff; padding: 10px 18px; border-radius: var(--radius-pill); font-weight: 700; font-size: 1rem; z-index: 5; pointer-events: none; opacity: 0; transition: opacity 0.2s ease; }
+    .player-quality-badge { position: absolute; top: 12px; right: 12px; z-index: 4; background: rgba(5, 7, 12, 0.78); border: 1px solid var(--border-medium); color: var(--accent-blue-bright); padding: 3px 9px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; pointer-events: none; }
+    .custom-player-controls { background-color: #060911; border-top: 1px solid var(--border-light); padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+    .player-seek-row { display: flex; align-items: center; gap: 10px; }
+    .player-seek-bar { flex: 1; -webkit-appearance: none; appearance: none; height: 6px; border-radius: var(--radius-pill); background: #172338; outline: none; cursor: pointer; }
+    .player-seek-bar::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent-blue-bright); border: 2px solid #fff; cursor: pointer; }
+    .player-time-label { font-size: 0.78rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; min-width: 92px; text-align: center; }
+    .player-controls-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .player-controls-left, .player-controls-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .player-ctrl-btn { height: 34px; min-width: 34px; padding: 0 10px; border-radius: var(--radius-sm); background-color: var(--bg-elevated); border: 1px solid var(--border-medium); color: var(--text-primary); font-size: 0.84rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+    .player-ctrl-btn:hover { background-color: var(--bg-hover); border-color: var(--accent-blue-bright); color: var(--accent-blue-bright); }
+    .player-ctrl-btn.primary { background-color: var(--accent-blue); border-color: var(--accent-blue-bright); color: #fff; }
+    .view-progress-pill { font-size: 0.78rem; padding: 4px 10px; border-radius: var(--radius-pill); background-color: var(--bg-elevated); border: 1px solid var(--border-medium); color: var(--text-secondary); }
+    .view-progress-pill.counted { background-color: var(--bg-active); border-color: var(--accent-blue-bright); color: #93c5fd; font-weight: 600; }
+    .select-mini { background-color: var(--bg-elevated); border: 1px solid var(--border-medium); border-radius: var(--radius-sm); padding: 6px 10px; font-size: 0.82rem; color: var(--text-primary); }
+
+    .watch-info-card { background-color: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+    .watch-title { font-size: 1.35rem; font-weight: 700; line-height: 1.3; }
+    .watch-meta-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border-light); }
+    .watch-stats { font-size: 0.88rem; color: var(--text-secondary); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .watch-buttons { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .channel-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .channel-avatar { width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(145deg, #091b38 0%, #1d6ef2 100%); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.95rem; color: #ffffff; overflow: hidden; flex-shrink: 0; }
+    .channel-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .comments-card { background-color: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; }
+    .comments-header { font-size: 1.05rem; font-weight: 700; }
+    .comment-login-prompt { background: var(--bg-elevated); border: 1px dashed var(--border-medium); border-radius: var(--radius-sm); padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 0.9rem; color: var(--text-secondary); }
+    .comment-form { display: flex; flex-direction: column; gap: 10px; }
+    .comment-form-row { display: flex; gap: 10px; align-items: center; }
+    .comment-list { display: flex; flex-direction: column; gap: 12px; }
+    .comment-item { background-color: var(--bg-elevated); border: 1px solid var(--border-light); border-radius: var(--radius-sm); padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start; }
+    .comment-content { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .comment-author-line { display: flex; align-items: center; justify-content: space-between; font-size: 0.82rem; }
+    .comment-author { font-weight: 700; color: var(--text-primary); }
+    .comment-date { color: var(--text-muted); }
+    .comment-text { font-size: 0.9rem; color: var(--text-secondary); word-break: break-word; }
+
+    /* Štúdio & Priečinok kanála */
+    .studio-shell { display: flex; min-height: calc(100vh - var(--header-height)); background-color: var(--bg-page); }
+    .studio-sidebar { width: 240px; background-color: var(--bg-surface); border-right: 1px solid var(--border-light); padding: 16px 12px; display: flex; flex-direction: column; gap: 14px; flex-shrink: 0; }
+    .studio-profile-box { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 12px 8px 16px; border-bottom: 1px solid var(--border-light); gap: 8px; }
+    .studio-main { flex: 1; padding: 24px 28px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+    .studio-header-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .studio-dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+    .studio-card { background-color: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+    .studio-table-wrap { width: 100%; overflow-x: auto; background-color: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-md); }
+    .studio-table { width: 100%; border-collapse: collapse; min-width: 720px; font-size: 0.88rem; }
+    .studio-table th, .studio-table td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border-light); vertical-align: middle; }
+    .studio-table th { color: var(--text-muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; background: #070b13; }
+    .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 18px; }
+    .chart-card { background-color: var(--bg-surface); border: 1px solid var(--border-light); border-radius: var(--radius-md); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+    .chart-svg { width: 100%; height: 190px; display: block; }
+    .timeframe-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+    .folder-tree { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.84rem; background: #050911; border: 1px solid var(--border-medium); border-radius: var(--radius-sm); padding: 14px 16px; color: #c7d9f8; line-height: 1.65; white-space: pre-wrap; overflow-x: auto; }
+    .studio-sub-number { font-size: 2.4rem; font-weight: 800; color: var(--accent-blue-bright); line-height: 1.1; }
+
+    /* Dropdown & Modals */
+    .dropdown-panel { position: fixed; top: calc(var(--header-height) + 6px); right: 16px; width: 390px; max-width: calc(100vw - 32px); max-height: calc(100vh - var(--header-height) - 24px); overflow-y: auto; background-color: var(--bg-surface); border: 1px solid var(--border-medium); border-radius: var(--radius-md); box-shadow: var(--shadow-md); padding: 12px; z-index: 150; display: none; }
+    .dropdown-panel.open { display: block; }
+    #profileDropdown { width: 310px; }
+    .dropdown-header { font-size: 0.88rem; font-weight: 700; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border-light); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .dropdown-item { width: 100%; padding: 9px 10px; border-radius: var(--radius-sm); font-size: 0.86rem; color: var(--text-secondary); display: flex; align-items: center; justify-content: space-between; text-align: left; }
+    .dropdown-item:hover { background-color: var(--bg-elevated); color: var(--text-primary); }
+
+    .notif-list { display: flex; flex-direction: column; gap: 8px; }
+    .notif-card { background-color: var(--bg-elevated); border: 1px solid var(--border-light); border-radius: var(--radius-sm); padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; }
+    .notif-card.unread { border-left: 3px solid var(--accent-blue-bright); background-color: #0e1a2e; }
+    .notif-avatar { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(145deg, #091b38 0%, #1d6ef2 100%); border: 1.5px solid var(--border-medium); display: flex; align-items: center; justify-content: center; font-size: 0.82rem; font-weight: 700; color: #fff; overflow: hidden; flex-shrink: 0; }
+    .notif-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .notif-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .notif-title { font-size: 0.84rem; color: var(--text-primary); line-height: 1.35; }
+    .notif-comment-preview { font-size: 0.82rem; color: var(--text-secondary); background: #070d18; border: 1px solid var(--border-light); border-radius: 6px; padding: 6px 8px; word-break: break-word; }
+    .notif-meta { font-size: 0.74rem; color: var(--text-muted); }
+    .notif-actions { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+    .notif-reply-form { display: none; gap: 6px; margin-top: 6px; }
+    .notif-reply-form.open { display: flex; }
+
+    .modal-backdrop { position: fixed; inset: 0; background-color: rgba(2, 4, 8, 0.82); backdrop-filter: blur(5px); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 200; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { width: 100%; max-width: 540px; max-height: 90vh; overflow-y: auto; background-color: var(--bg-surface); border: 1px solid var(--border-medium); border-radius: 16px; box-shadow: var(--shadow-md); }
+    .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--border-light); background-color: #060911; display: flex; align-items: center; justify-content: space-between; }
+    .modal-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 0.84rem; font-weight: 600; color: var(--text-secondary); }
+    .form-control { width: 100%; padding: 10px 12px; border: 1px solid var(--border-light); border-radius: var(--radius-sm); background-color: #060911; color: var(--text-primary); font-size: 0.9rem; outline: none; }
+    .form-control:focus { background-color: var(--bg-elevated); border-color: var(--accent-blue); }
+    .file-dropzone { border: 1px dashed var(--border-medium); background-color: #060911; border-radius: var(--radius-md); padding: 14px; text-align: center; font-size: 0.84rem; color: var(--text-secondary); }
+    .file-dropzone input { margin-top: 8px; font-size: 0.8rem; color: var(--text-secondary); }
+    .thumb-preview-box { margin-top: 10px; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border-medium); max-height: 160px; display: none; }
+    .thumb-preview-box img { width: 100%; max-height: 160px; object-fit: cover; display: block; }
+    .modal-foot { padding: 14px 20px; border-top: 1px solid var(--border-light); background-color: #060911; display: flex; justify-content: flex-end; gap: 10px; }
+
+    .toast { position: fixed; bottom: 20px; left: 24px; background-color: #060b14; border: 1px solid var(--accent-blue); color: #ffffff; padding: 10px 16px; border-radius: var(--radius-sm); font-size: 0.86rem; box-shadow: var(--shadow-md); transform: translateY(80px); opacity: 0; transition: transform 0.2s ease, opacity 0.2s ease; z-index: 300; }
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    @media (max-width: 860px) {
+      .sidebar { transform: translateX(-100%); width: var(--sidebar-width); }
+      .sidebar.mobile-open { transform: translateX(0); }
+      .main-content, .main-content.expanded { margin-left: 0; }
+      .upload-pill span { display: none; }
+      .upload-pill { width: 40px; padding: 0; justify-content: center; }
+      .studio-shell { flex-direction: column; }
+      .studio-sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border-light); }
+      .chart-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="header">
+    <div class="header-left">
+      <button class="icon-btn" id="menuToggleBtn" title="Menu" aria-label="Prepínať menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+      <a href="#" class="logo" id="logoHomeBtn">
+        <span class="logo-mark">▶</span>
+        <span class="logo-wordmark"><span class="our">Our</span><span class="tube">Tube</span></span>
+        <span class="logo-badge" id="headerModeBadge">SK</span>
+      </a>
+    </div>
+
+    <div class="header-center">
+      <div class="search-box">
+        <input type="text" class="search-input" id="searchInput" placeholder="Hľadať videá alebo kanály na OurTube..." aria-label="Hľadať" />
+        <button class="search-clear" id="searchClearBtn" title="Vymazať vyhľadávanie" aria-label="Vymazať vyhľadávanie">✕</button>
+        <button class="search-submit" id="searchSubmitBtn" title="Vyhľadať" aria-label="Vyhľadať">🔍</button>
+      </div>
+      <button class="icon-btn" id="voiceSearchBtn" title="Hlasové vyhľadávanie" aria-label="Hlasové vyhľadávanie">🎤</button>
+    </div>
+
+    <div class="header-right">
+      <button class="upload-pill" id="openUploadBtn" title="Nahrať video">
+        <span>+ Nahrať</span>
+      </button>
+      <button class="icon-btn" id="notifBtn" title="Upozornenia" aria-label="Upozornenia">
+        🔔 <span class="notif-dot" id="notifDot"></span><span class="notif-badge-count" id="notifBadgeCount">0</span>
+      </button>
+      <button class="avatar-btn" id="profileBtn" title="Účet a kanál" aria-label="Profil">OT</button>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="nav-group">
+        <button class="nav-item active" data-section="home"><span>🏠</span><span class="nav-label">Domov</span></button>
+        <button class="nav-item" data-section="shorts"><span>⚡</span><span class="nav-label">Bits</span></button>
+        <button class="nav-item" data-section="subscriptions"><span>📺</span><span class="nav-label">Odbery</span></button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-section-title">Knižnica</div>
+        <button class="nav-item" data-section="history"><span>🕒</span><span class="nav-label">História</span></button>
+        <button class="nav-item" data-section="watch-later"><span>🔖</span><span class="nav-label">Pozrieť neskôr</span></button>
+        <button class="nav-item" data-section="liked"><span>👍</span><span class="nav-label">Obľúbené</span></button>
+        <button class="nav-item" id="sidebarUploadBtn"><span>⬆</span><span class="nav-label">Nahrať video</span></button>
+        <button class="nav-item" id="sidebarStudioBtn"><span>📊</span><span class="nav-label">OurTube Štúdio</span></button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-section-title">Moje odbery</div>
+        <div class="sidebar-empty-note" id="subscriptionsList">Zatiaľ nemáte žiadne odbery.</div>
+      </div>
+    </aside>
+
+    <main class="main-content" id="mainContent">
+      <div class="category-bar" id="categoryBar">
+        <div class="chips-scroll" id="categoryChips">
+          <button class="chip active" data-category="Všetko">Všetko</button>
+          <button class="chip" data-category="Hudba">Hudba</button>
+          <button class="chip" data-category="Hry">Hry</button>
+          <button class="chip" data-category="Vzdelávanie">Vzdelávanie</button>
+          <button class="chip" data-category="Technológie">Technológie</button>
+          <button class="chip" data-category="Šport">Šport</button>
+          <button class="chip" data-category="Varenie">Varenie</button>
+          <button class="chip" data-category="Podcasty">Podcasty</button>
+          <button class="chip" data-category="Naživo">Naživo</button>
+        </div>
+
+        <div class="view-controls">
+          <button class="view-btn active" id="gridViewBtn" title="Mriežka">▦</button>
+          <button class="view-btn" id="listViewBtn" title="Zoznam">☰</button>
+        </div>
+      </div>
+
+      <section class="feed-container" id="feedContainer">
+        <div class="status-banner" id="statusBanner">
+          <span id="statusText">Sekcia: <strong>Domov</strong> · Kategória: <strong>Všetko</strong> · Videí: <strong>0</strong></span>
+          <button class="link-btn" id="resetFiltersBtn">Resetovať filtre</button>
+        </div>
+        <div id="feedOutput"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="dropdown-panel" id="notifDropdown">
+    <div class="dropdown-header">
+      <span id="notifHeaderTitle">Upozornenia</span>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <button class="link-btn" id="markNotifReadBtn">Označiť prečítané</button>
+        <button class="link-btn" id="clearAllNotifBtn" style="color:var(--text-muted);">Vyčistiť</button>
+      </div>
+    </div>
+    <div class="notif-list" id="notifList">
+      <div class="dropdown-item"><span>Žiadne nové upozornenia.</span></div>
+    </div>
+  </div>
+
+  <div class="dropdown-panel" id="profileDropdown">
+    <div class="dropdown-header"><span id="profileMenuTitle">Účet OurTube</span></div>
+    <div id="profileMenuDynamic"></div>
+    <button class="dropdown-item" id="dropdownGithubBtn"><span>GitHub nastavenia</span><span>⚙</span></button>
+    <button class="dropdown-item" id="dropdownStudioBtn"><span>OurTube Štúdio</span><span>📊</span></button>
+    <button class="dropdown-item" id="dropdownUploadBtn"><span>Nahrať nové video</span><span>→</span></button>
+    <button class="dropdown-item" id="clearAllVideosBtn"><span>Vymazať všetky nahraté videá</span><span>✕</span></button>
+  </div>
+
+  <div class="modal-backdrop" id="authChannelModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="authModalTitle">Účet a kanál OurTube</h3>
+        <button class="icon-btn" id="closeAuthModalBtn" aria-label="Zavrieť">✕</button>
+      </div>
+      <div class="modal-body" id="authModalBody"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="uploadModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modalTitle">Nahrať video na OurTube</h3>
+        <button class="icon-btn" id="closeModalBtn" aria-label="Zavrieť">✕</button>
+      </div>
+      <form id="uploadForm">
+        <div class="modal-body">
+          <div class="file-dropzone">
+            <div>Vyberte video súbor (MP4, WebM, MOV) – uloží sa do IndexedDB a pri nastavenom GitHube aj do repozitára</div>
+            <input type="file" id="videoFileInput" accept="video/*" />
+            <div class="video-meta" id="detectedDurationLabel" style="margin-top:6px;"></div>
+          </div>
+
+          <div class="file-dropzone">
+            <div><strong>Miniatúra videa / Bits (obrázok)</strong> – voliteľné</div>
+            <input type="file" id="videoThumbInput" accept="image/*" />
+            <div class="thumb-preview-box" id="uploadThumbPreviewBox">
+              <img id="uploadThumbPreviewImg" alt="Náhľad miniatúry" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="videoTitleInput">Názov videa *</label>
+            <input type="text" class="form-control" id="videoTitleInput" placeholder="napr. Môj prvý vlog" required />
+          </div>
+
+          <div class="form-group">
+            <label for="videoChannelInput">Názov kanála *</label>
+            <input type="text" class="form-control" id="videoChannelInput" placeholder="napr. Môj kanál" required />
+          </div>
+
+          <div class="form-group">
+            <label for="videoTypeInput">Formát videa</label>
+            <select class="form-control" id="videoTypeInput">
+              <option value="video" selected>Klasické video</option>
+              <option value="bit">Bit (krátke video do 60 s)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="videoVisibilityInput">Viditeľnosť</label>
+            <select class="form-control" id="videoVisibilityInput">
+              <option value="public" selected>Verejné (zobrazí sa všade)</option>
+              <option value="unlisted">Nezaradené (len cez odkaz / v Štúdiu)</option>
+              <option value="private">Súkromné (len pre vás v Štúdiu)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="videoCategoryInput">Kategória</label>
+            <select class="form-control" id="videoCategoryInput">
+              <option value="Hudba">Hudba</option>
+              <option value="Hry">Hry</option>
+              <option value="Vzdelávanie" selected>Vzdelávanie</option>
+              <option value="Technológie">Technológie</option>
+              <option value="Šport">Šport</option>
+              <option value="Varenie">Varenie</option>
+              <option value="Podcasty">Podcasty</option>
+              <option value="Naživo">Naživo</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="videoDescInput">Popis</label>
+            <textarea class="form-control" id="videoDescInput" rows="3" placeholder="Krátky popis videa..."></textarea>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn-secondary" id="cancelUploadBtn">Zrušiť</button>
+          <button type="submit" class="btn-primary">Pridať na platformu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="githubModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>GitHub úložisko a synchronizácia</h3>
+        <button class="icon-btn" id="closeGithubModalBtn" aria-label="Zavrieť">✕</button>
+      </div>
+      <form id="githubConfigForm">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="ghOwnerInput">GitHub používateľ / organizácia (owner)</label>
+            <input type="text" class="form-control" id="ghOwnerInput" placeholder="napr. moj-ucet" required />
+          </div>
+          <div class="form-group">
+            <label for="ghRepoInput">Názov repozitára (repo)</label>
+            <input type="text" class="form-control" id="ghRepoInput" placeholder="napr. ourtube-data" required />
+          </div>
+          <div class="form-group">
+            <label for="ghBranchInput">Vetva (branch)</label>
+            <input type="text" class="form-control" id="ghBranchInput" value="main" required />
+          </div>
+          <div class="form-group">
+            <label for="ghBasePathInput">Základná cesta v repozitári</label>
+            <input type="text" class="form-control" id="ghBasePathInput" value="" required />
+          </div>
+          <div class="form-group">
+            <label for="ghTokenInput">GitHub Token (Fine-grained PAT s Contents Read/Write)</label>
+            <input type="password" class="form-control" id="ghTokenInput" placeholder="github_pat_..." />
+          </div>
+          <label style="display:flex; align-items:center; gap:8px; font-size:0.86rem; color:var(--text-secondary);">
+            <input type="checkbox" id="ghAutoSyncCheckbox" checked />
+            Automaticky nahrávať MP4, miniatúry, metriky a mazať ich v GitHube
+          </label>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn-secondary" id="ghSyncNowBtn">Synchronizovať teraz</button>
+          <button type="submit" class="btn-primary">Uložiť nastavenia</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /* ================= KONŠTANTY A DATABÁZA ================= */
+    const VIDEOS_STORAGE_KEY = "ourtube_videos_v3";
+    const CHANNELS_STORAGE_KEY = "ourtube_channels_v1";
+    const CURRENT_USER_STORAGE_KEY = "ourtube_current_user_v1";
+    const METRICS_EVENTS_STORAGE_KEY = "ourtube_metrics_events_v1";
+    const FOLDERS_STORAGE_KEY = "ourtube_channel_folders_v1";
+    const USER_PREFS_STORAGE_KEY = "ourtube_user_prefs_v1";
+    const NOTIFICATIONS_STORAGE_KEY = "ourtube_notifications_v1";
+    const SAVED_CREDENTIALS_STORAGE_KEY = "ourtube_saved_credentials_v1";
+    const GITHUB_CFG_STORAGE_KEY = "ourtube_github_sync_config_v1";
+    const REQUIRED_WATCH_SECONDS = 30;
+    const QUALITY_LEVELS = ["144p", "240p", "360p", "480p", "720p", "1080p"];
+    const DB_NAME = "OurTubeDatabase_v2";
+    const DB_VERSION = 2;
+    const STORE_FOLDERS = "channelFolders";
+    const STORE_VIDEO_FILES = "videoFiles";
+    const STORE_VIDEO_CHUNKS = "videoChunks";
+    const CHUNK_SIZE_BYTES = 16 * 1024 * 1024;
+    const sessionObjectUrls = new Map();
+    let dbPromise = null;
+
+    function sanitizeFolderName(name = "") {
+      const cleaned = String(name)
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9_-]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      return cleaned || "kanal-a";
+    }
+
+    function openOurTubeDB() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve) => {
+        if (!window.indexedDB) { resolve(null); return; }
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_FOLDERS)) db.createObjectStore(STORE_FOLDERS, { keyPath: "folderName" });
+          if (!db.objectStoreNames.contains(STORE_VIDEO_FILES)) db.createObjectStore(STORE_VIDEO_FILES, { keyPath: "videoId" });
+          if (!db.objectStoreNames.contains(STORE_VIDEO_CHUNKS)) {
+            const chunkStore = db.createObjectStore(STORE_VIDEO_CHUNKS, { keyPath: "key" });
+            chunkStore.createIndex("by_videoId", "videoId", { unique: false });
+          }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => resolve(null);
+      });
+      return dbPromise;
+    }
+
+    async function saveVideoFileToDB(videoId, channelName, file) {
+      if (!file) return;
+      try {
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+        const db = await openOurTubeDB();
+        if (!db) return;
+        const folderName = sanitizeFolderName(channelName);
+        const totalSize = file.size || 0;
+        const mimeType = file.type || "video/mp4";
+        const fileName = file.name || `${videoId}.mp4`;
+
+        if (totalSize > CHUNK_SIZE_BYTES) {
+          const totalChunks = Math.ceil(totalSize / CHUNK_SIZE_BYTES);
+          for (let i = 0; i < totalChunks; i++) {
+            const start = i * CHUNK_SIZE_BYTES;
+            const end = Math.min(totalSize, start + CHUNK_SIZE_BYTES);
+            const sliceBlob = file.slice(start, end, mimeType);
+            await new Promise((res, rej) => {
+              const tx = db.transaction(STORE_VIDEO_CHUNKS, "readwrite");
+              tx.objectStore(STORE_VIDEO_CHUNKS).put({ key: `${videoId}__chunk_${i}`, videoId, index: i, blob: sliceBlob });
+              tx.oncomplete = () => res();
+              tx.onerror = () => rej(tx.error);
+            });
+          }
+          await new Promise((res, rej) => {
+            const tx = db.transaction(STORE_VIDEO_FILES, "readwrite");
+            tx.objectStore(STORE_VIDEO_FILES).put({
+              videoId, folderName, channelName, fileName, mimeType, size: totalSize,
+              chunked: true, totalChunks, savedAt: new Date().toISOString()
+            });
+            tx.oncomplete = () => res();
+            tx.onerror = () => rej(tx.error);
+          });
+        } else {
+          await new Promise((res, rej) => {
+            const tx = db.transaction(STORE_VIDEO_FILES, "readwrite");
+            tx.objectStore(STORE_VIDEO_FILES).put({
+              videoId, folderName, channelName, fileName, mimeType, size: totalSize,
+              chunked: false, blob: file, savedAt: new Date().toISOString()
+            });
+            tx.oncomplete = () => res();
+            tx.onerror = () => rej(tx.error);
+          });
+        }
+      } catch (err) {
+        console.warn("Chyba pri ukladaní videa do IndexedDB:", err);
+      }
+    }
+
+    async function deleteVideoFileFromDB(videoId) {
+      try {
+        const db = await openOurTubeDB();
+        if (!db) return;
+        const tx = db.transaction([STORE_VIDEO_FILES, STORE_VIDEO_CHUNKS], "readwrite");
+        tx.objectStore(STORE_VIDEO_FILES).delete(videoId);
+        const idx = tx.objectStore(STORE_VIDEO_CHUNKS).index("by_videoId");
+        const req = idx.getAllKeys(videoId);
+        req.onsuccess = () => (req.result || []).forEach((k) => tx.objectStore(STORE_VIDEO_CHUNKS).delete(k));
+      } catch {}
+    }
+
+    async function reconstructVideoBlobFromRecord(db, rec) {
+      if (!rec) return null;
+      if (!rec.chunked && rec.blob) return rec.blob;
+      if (rec.chunked && rec.totalChunks > 0) {
+        const blobs = [];
+        for (let i = 0; i < rec.totalChunks; i++) {
+          const chunk = await new Promise((resolve) => {
+            const tx = db.transaction(STORE_VIDEO_CHUNKS, "readonly");
+            const req = tx.objectStore(STORE_VIDEO_CHUNKS).get(`${rec.videoId}__chunk_${i}`);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          });
+          if (chunk && chunk.blob) blobs.push(chunk.blob);
+        }
+        if (blobs.length === rec.totalChunks) return new Blob(blobs, { type: rec.mimeType || "video/mp4" });
+      }
+      return null;
+    }
+
+    async function loadAllVideoFilesFromDB() {
+      try {
+        const db = await openOurTubeDB();
+        if (!db) return [];
+        const records = await new Promise((resolve) => {
+          const tx = db.transaction(STORE_VIDEO_FILES, "readonly");
+          const req = tx.objectStore(STORE_VIDEO_FILES).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        });
+        const results = [];
+        for (const rec of records) {
+          const blob = await reconstructVideoBlobFromRecord(db, rec);
+          if (blob) results.push({ ...rec, blob });
+        }
+        return results;
+      } catch {
+        return [];
+      }
+    }
+
+    function buildChannelFolderObject(channelName) {
+      const folderName = sanitizeFolderName(channelName);
+      const chRec = state.channels[channelName] || ensureChannelRecord(channelName);
+      const chVideos = state.videos.filter((v) => v.channel.toLowerCase() === channelName.toLowerCase());
+      const chMetrics = state.metricsEvents.filter((ev) => {
+        if (ev.channel && ev.channel.toLowerCase() === channelName.toLowerCase()) return true;
+        if (ev.videoId && chVideos.some((v) => v.id === ev.videoId)) return true;
+        return false;
+      });
+      const safeProfile = chRec ? { ...chRec, password: "" } : null;
+      return {
+        folderName,
+        channelName,
+        updatedAt: new Date().toISOString(),
+        channelProfile: safeProfile,
+        videos: chVideos,
+        metrics: {
+          channelName,
+          slug: folderName,
+          updatedAt: new Date().toISOString(),
+          channelProfile: safeProfile,
+          totalViews: chVideos.reduce((s, v) => s + (v.views || 0), 0),
+          totalWatchSeconds: chMetrics.filter((e) => e.type === "watch_sec").length,
+          totalLikes: chMetrics.filter((e) => e.type === "like").length,
+          totalDislikes: chMetrics.filter((e) => e.type === "dislike").length,
+          totalSubscribers: getSubscriberCount(channelName),
+          videos: chVideos,
+          events: chMetrics
+        }
+      };
+    }
+
+    /* ================= SPOJENÝ GITHUB STORAGE & REPO SYNC MODUL ================= */
+    const OurTubeGitHub = {
+      defaults: { owner: "", repo: "", branch: "main", basePath: "", token: "", autoSync: true },
+      getConfig() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(GITHUB_CFG_STORAGE_KEY) || "{}");
+          return { ...this.defaults, ...saved };
+        } catch { return { ...this.defaults }; }
+      },
+      configure(partial = {}) {
+        const next = { ...this.getConfig(), ...partial };
+        next.basePath = String(next.basePath || "").replace(/^\/+|\/+$/g, "");
+        localStorage.setItem(GITHUB_CFG_STORAGE_KEY, JSON.stringify(next));
+        try {
+          const repoSyncCfg = JSON.parse(localStorage.getItem("ourtube_repo_sync_config_v1") || "{}");
+          repoSyncCfg.github = next;
+          localStorage.setItem("ourtube_repo_sync_config_v1", JSON.stringify(repoSyncCfg));
+        } catch {}
+        return next;
+      },
+      isReady() {
+        const cfg = this.getConfig();
+        return Boolean(cfg.owner && cfg.repo && cfg.token);
+      },
+      utf8ToBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        return btoa(bin);
+      },
+      async arrayBufferToBase64(buffer) {
+        const bytes = new Uint8Array(buffer);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        return btoa(bin);
+      },
+      async dataUrlToBase64(dataUrl) {
+        const res = await fetch(dataUrl);
+        const buf = await res.arrayBuffer();
+        const mime = (dataUrl.match(/^data:([^;]+);/) || [])[1] || "image/jpeg";
+        const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
+        return { base64: await this.arrayBufferToBase64(buf), ext };
+      },
+      repoPath(cfg, subPath) {
+        const base = String(cfg.basePath || "").replace(/^\/+|\/+$/g, "");
+        const sub = String(subPath || "").replace(/^\/+|\/+$/g, "");
+        return base ? `${base}/${sub}` : sub;
+      },
+      rawRepoUrl(cfg, repoPath) {
+        return `https://raw.githubusercontent.com/${cfg.owner}/${cfg.repo}/${cfg.branch}/${repoPath.replace(/^\/+/, "")}`;
+      },
+      async ghRequest(cfg, method, repoPath, body = null) {
+        const cleanPath = repoPath.replace(/^\/+/, "");
+        const url = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${cleanPath}` + (method === "GET" ? `?ref=${encodeURIComponent(cfg.branch)}` : "");
+        const res = await fetch(url, {
+          method,
+          headers: { Authorization: `Bearer ${cfg.token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
+          body: body ? JSON.stringify(body) : undefined
+        });
+        if (res.status === 404) return null;
+        if (!res.ok) throw new Error(`GitHub API ${method} ${repoPath} (${res.status})`);
+        return res.json();
+      },
+      async putBase64File(cfg, repoPath, base64Content, message) {
+        const info = await this.ghRequest(cfg, "GET", repoPath);
+        const sha = info && info.sha ? info.sha : undefined;
+        return this.ghRequest(cfg, "PUT", repoPath, { message, content: base64Content, branch: cfg.branch, ...(sha ? { sha } : {}) });
+      },
+      async putJsonFile(cfg, repoPath, obj, message) {
+        return this.putBase64File(cfg, repoPath, this.utf8ToBase64(JSON.stringify(obj, null, 2)), message);
+      },
+      async deleteFileIfExists(cfg, repoPath, message) {
+        const info = await this.ghRequest(cfg, "GET", repoPath);
+        if (!info || !info.sha) return false;
+        await this.ghRequest(cfg, "DELETE", repoPath, { message, sha: info.sha, branch: cfg.branch });
+        return true;
+      },
+      async uploadVideo({ video, videoFile = null, thumbnailDataUrl = "" }) {
+        if (!this.isReady()) return null;
+        const cfg = this.getConfig();
+        const slug = sanitizeFolderName(video.folderName || video.channel || "kanal-a");
+        const videoDir = this.repoPath(cfg, `videos/${slug}`);
+        const uploadedPaths = [];
+
+        if (videoFile) {
+          const safeOrig = String(videoFile.name || `${video.id}.mp4`).replace(/[^a-zA-Z0-9._-]/g, "_");
+          const videoFileName = safeOrig.toLowerCase().endsWith(".mp4") ? safeOrig : `${video.id}.mp4`;
+          const repoVideoPath = `${videoDir}/${videoFileName}`;
+          const b64 = await this.arrayBufferToBase64(await videoFile.arrayBuffer());
+          await this.putBase64File(cfg, repoVideoPath, b64, `upload(${slug}): add ${videoFileName}`);
+          video.videoFile = videoFileName;
+          video.repoVideoPath = repoVideoPath;
+          video.videoUrl = this.rawRepoUrl(cfg, repoVideoPath);
+          uploadedPaths.push(repoVideoPath);
+        }
+
+        const thumbSrc = thumbnailDataUrl || video.thumbnailDataUrl || "";
+        if (thumbSrc && thumbSrc.startsWith("data:image/")) {
+          const { base64, ext } = await this.dataUrlToBase64(thumbSrc);
+          const thumbFileName = `${video.id}_thumb.${ext}`;
+          const repoThumbPath = `${videoDir}/${thumbFileName}`;
+          await this.putBase64File(cfg, repoThumbPath, base64, `upload(${slug}): add ${thumbFileName}`);
+          video.thumbFile = thumbFileName;
+          video.repoThumbPath = repoThumbPath;
+          video.thumbnailDataUrl = this.rawRepoUrl(cfg, repoThumbPath);
+          uploadedPaths.push(repoThumbPath);
+        }
+
+        await this.syncChannelMetrics(video.channel);
+        await this.syncVideoManifest(slug, video, "upsert");
+        await this.syncChannelsConfig();
+        return uploadedPaths;
+      },
+      async deleteVideo(video) {
+        if (!this.isReady() || !video) return [];
+        const cfg = this.getConfig();
+        const slug = sanitizeFolderName(video.folderName || video.channel || "kanal-a");
+        const videoDir = this.repoPath(cfg, `videos/${slug}`);
+        const deleted = [];
+        const videoCandidates = [...new Set([video.repoVideoPath, video.videoFile ? `${videoDir}/${video.videoFile}` : null, `${videoDir}/${video.id}.mp4`].filter(Boolean))];
+        for (const p of videoCandidates) if (await this.deleteFileIfExists(cfg, p, `delete(${slug}): remove ${p}`)) deleted.push(p);
+        const thumbCandidates = [...new Set([video.repoThumbPath, video.thumbFile ? `${videoDir}/${video.thumbFile}` : null, `${videoDir}/${video.id}_thumb.jpg`, `${videoDir}/${video.id}_thumb.png`, `${videoDir}/${video.id}_thumb.webp`].filter(Boolean))];
+        for (const p of thumbCandidates) if (await this.deleteFileIfExists(cfg, p, `delete(${slug}): remove ${p}`)) deleted.push(p);
+        await this.syncChannelMetrics(video.channel, video.id);
+        await this.syncVideoManifest(slug, video, "remove");
+        await this.syncChannelsConfig();
+        return deleted;
+      },
+      async syncChannelMetrics(channelName, excludeVideoId = null) {
+        if (!this.isReady()) return null;
+        const cfg = this.getConfig();
+        const folderObj = buildChannelFolderObject(channelName);
+        const metrics = { ...folderObj.metrics, videos: (folderObj.metrics.videos || []).filter((v) => v.id !== excludeVideoId) };
+        const metricsPath = this.repoPath(cfg, `metrics/${folderObj.folderName}/latest.json`);
+        await this.putJsonFile(cfg, metricsPath, metrics, `metrics(${folderObj.folderName}): update latest.json`);
+        return metricsPath;
+      },
+      async syncVideoManifest(slug, video, mode = "upsert") {
+        if (!this.isReady() || !slug) return null;
+        const cfg = this.getConfig();
+        const manifestPath = this.repoPath(cfg, `videos/${slug}/manifest.json`);
+        const existing = await this.ghRequest(cfg, "GET", manifestPath);
+        let list = [];
+        if (existing && existing.content) {
+          try {
+            const decoded = atob(String(existing.content).replace(/\n/g, ""));
+            const parsed = JSON.parse(decoded);
+            list = Array.isArray(parsed) ? parsed : (parsed.videos || []);
+          } catch {}
+        }
+        list = list.filter((item) => item && item.id !== video.id);
+        if (mode === "upsert") {
+          list.unshift({
+            id: video.id,
+            title: video.title,
+            channel: video.channel,
+            type: video.type || "video",
+            visibility: video.visibility || "public",
+            category: video.category || "Vzdelávanie",
+            duration: video.duration || "0:00",
+            fileSize: video.fileSize || 0,
+            videoFile: video.videoFile || "",
+            repoVideoPath: video.repoVideoPath || "",
+            videoUrl: video.videoUrl || "",
+            thumbFile: video.thumbFile || "",
+            repoThumbPath: video.repoThumbPath || "",
+            thumbnailDataUrl: video.thumbnailDataUrl || "",
+            createdAt: video.createdAt || new Date().toLocaleDateString("sk-SK")
+          });
+        }
+        await this.putJsonFile(cfg, manifestPath, { slug, updatedAt: new Date().toISOString(), videos: list }, `manifest(${slug}): ${mode} ${video.id}`);
+        return manifestPath;
+      },
+      async syncChannelsConfig() {
+        if (!this.isReady()) return null;
+        const cfg = this.getConfig();
+        const slugs = await this.fetchRepoFolderSlugs();
+        const list = Object.values(state.channels).map((ch) => {
+          const slug = sanitizeFolderName(ch.name);
+          slugs.add(slug);
+          return { slug, name: ch.name, description: ch.description || "", baseSubscribers: ch.baseSubscribers || 0, avatarDataUrl: ch.avatarDataUrl || "", bannerDataUrl: ch.bannerDataUrl || "", socialLinks: ch.socialLinks || [] };
+        });
+        state.videos.forEach((v) => slugs.add(sanitizeFolderName(v.channel)));
+        const configPath = this.repoPath(cfg, `config/channels.json`);
+        await this.putJsonFile(cfg, configPath, { updatedAt: new Date().toISOString(), channels: list, slugs: Array.from(slugs) }, "config: update channels.json");
+        return configPath;
+      },
+      async syncAll() {
+        if (!this.isReady()) return;
+        const names = new Set([...Object.keys(state.channels), ...state.videos.map((v) => v.channel).filter(Boolean)]);
+        for (const name of names) await this.syncChannelMetrics(name);
+        await this.syncChannelsConfig();
+      }
+    };
+    window.OurTubeGitHub = OurTubeGitHub;
+
+    const OurTubeRepoSync = {
+      configChannelsPath: "./config/channels.json",
+      metricsBaseDir: "./metrics",
+      videosBaseDir: "./videos",
+      resolveVideoUrl(video) {
+        if (!video) return null;
+        if (sessionObjectUrls.has(video.id)) return sessionObjectUrls.get(video.id);
+        if (video.videoUrl && typeof video.videoUrl === "string") return video.videoUrl;
+        if (video.repoVideoPath && typeof video.repoVideoPath === "string") return video.repoVideoPath;
+        const slug = video.folderName || sanitizeFolderName(video.channel || "kanal-a");
+        if (video.videoFile) return `${this.videosBaseDir}/${slug}/${video.videoFile}`;
+        return null;
+      },
+      normalizeAssetPath(path, slug) {
+        if (!path || typeof path !== "string") return "";
+        if (/^(https?:|data:|blob:|\/|\.\.\/|\.\/)/.test(path)) return path;
+        return `${this.videosBaseDir}/${slug}/${path}`;
+      },
+      async fetchJsonQuiet(url) {
+        try { const res = await fetch(url, { cache: "no-store" }); return res.ok ? await res.json() : null; } catch { return null; }
+      },
+      mergeFolderPayload(folder, metricsOverride) {
+        if (!folder || typeof folder !== "object") return false;
+        let changed = false;
+        const slug = folder.folderName || sanitizeFolderName(folder.channelName || "kanal-a");
+        const chName = folder.channelName || (folder.channelProfile && folder.channelProfile.name) || slug;
+        if (chName) {
+          const existing = state.channels[chName];
+          const incoming = folder.channelProfile || {};
+          if (!existing) {
+            state.channels[chName] = { name: chName, folderName: slug, email: "", password: "", avatarDataUrl: this.normalizeAssetPath(incoming.avatarDataUrl || "", slug), bannerDataUrl: this.normalizeAssetPath(incoming.bannerDataUrl || "", slug), description: incoming.description || "", baseSubscribers: incoming.baseSubscribers || 0, socialLinks: incoming.socialLinks || [], playlists: incoming.playlists || [], communityPosts: incoming.communityPosts || [] };
+            changed = true;
+          }
+        }
+        const videoById = new Map(state.videos.map((v) => [v.id, v]));
+        const videosList = Array.isArray(folder.videos) ? folder.videos : [];
+        videosList.forEach((v, idx) => {
+          if (!v || typeof v !== "object") return;
+          const id = v.id || `${slug}_vid_${idx + 1}`;
+          const normalized = {
+            ...v, id, channel: v.channel || chName, folderName: slug, visibility: v.visibility || "public",
+            type: v.type || "video", category: v.category || "Vzdelávanie", duration: v.duration || "0:00",
+            views: v.views || 0, baseLikes: v.baseLikes || 0, baseDislikes: v.baseDislikes || 0,
+            createdAt: v.createdAt || new Date().toLocaleDateString("sk-SK"),
+            videoUrl: this.normalizeAssetPath(v.videoUrl || v.videoFile || "", slug),
+            thumbnailDataUrl: this.normalizeAssetPath(v.thumbnailDataUrl || v.thumbFile || "", slug)
+          };
+          if (!videoById.has(id)) { videoById.set(id, normalized); state.videos.push(normalized); changed = true; }
+          else {
+            const cur = videoById.get(id);
+            if (!cur.videoUrl && normalized.videoUrl) cur.videoUrl = normalized.videoUrl;
+            if (!cur.thumbnailDataUrl && normalized.thumbnailDataUrl) cur.thumbnailDataUrl = normalized.thumbnailDataUrl;
+            if ((normalized.views || 0) > (cur.views || 0)) { cur.views = normalized.views; changed = true; }
+          }
+        });
+        const metricsObj = metricsOverride || folder.metrics;
+        if (metricsObj && Array.isArray(metricsObj.events)) {
+          const seen = new Set(state.metricsEvents.map((e) => `${e.type}_${e.videoId}_${e.ts}`));
+          metricsObj.events.forEach((ev) => { const k = `${ev.type}_${ev.videoId}_${ev.ts}`; if (!seen.has(k)) { seen.add(k); state.metricsEvents.push(ev); changed = true; } });
+        }
+        return changed;
+      },
+      async fetchRepoFolderSlugs() {
+        const slugs = await this.fetchRepoFolderSlugs();
+        try {
+          const res = await fetch("https://api.github.com/repos/ourtubesk/sk/contents/videos?ref=main", { cache: "no-store" });
+          if (res.ok) {
+            const entries = await res.json();
+            if (Array.isArray(entries)) {
+              entries.forEach((e) => { if (e && e.type === "dir" && e.name) slugs.add(sanitizeFolderName(e.name)); });
+            }
+          }
+        } catch {}
+        try {
+          const resM = await fetch("https://api.github.com/repos/ourtubesk/sk/contents/metrics?ref=main", { cache: "no-store" });
+          if (resM.ok) {
+            const entriesM = await resM.json();
+            if (Array.isArray(entriesM)) {
+              entriesM.forEach((e) => { if (e && e.type === "dir" && e.name) slugs.add(sanitizeFolderName(e.name)); });
+            }
+          }
+        } catch {}
+        return slugs;
+      },
+      async loadFromRepositoryFolders() {
+        let anyChanged = false;
+        const slugs = await this.fetchRepoFolderSlugs();
+        const channelsConfig = await this.fetchJsonQuiet(this.configChannelsPath);
+        if (channelsConfig) {
+          const list = Array.isArray(channelsConfig) ? channelsConfig : (channelsConfig.channels || []);
+          list.forEach((item) => {
+            if (typeof item === "string") slugs.add(sanitizeFolderName(item));
+            else if (item && typeof item === "object") {
+              const slug = sanitizeFolderName(item.slug || item.folderName || item.name || "kanal-a");
+              slugs.add(slug);
+              if (this.mergeFolderPayload({ folderName: slug, channelName: item.name || slug, channelProfile: item, videos: item.videos || [] })) anyChanged = true;
+            }
+          });
+        }
+        for (const slug of slugs) {
+          const manifest = await this.fetchJsonQuiet(`${this.videosBaseDir}/${slug}/manifest.json`);
+          if (manifest) {
+            const mVideos = Array.isArray(manifest) ? manifest : (manifest.videos || []);
+            if (this.mergeFolderPayload({ folderName: slug, channelName: manifest.channelName || slug, videos: mVideos })) anyChanged = true;
+          }
+          const latestMetrics = await this.fetchJsonQuiet(`${this.metricsBaseDir}/${slug}/latest.json`);
+          if (latestMetrics && this.mergeFolderPayload({ folderName: slug, channelName: latestMetrics.channelName || slug, channelProfile: latestMetrics.channelProfile || null, videos: latestMetrics.videos || [], metrics: latestMetrics }, latestMetrics)) anyChanged = true;
+        }
+        if (anyChanged) {
+          saveJson(VIDEOS_STORAGE_KEY, state.videos);
+          saveJson(CHANNELS_STORAGE_KEY, state.channels);
+          saveJson(METRICS_EVENTS_STORAGE_KEY, state.metricsEvents);
+        }
+        return anyChanged;
+      }
+    };
+    window.OurTubeRepoSync = OurTubeRepoSync;
+
+    async function syncAllChannelFoldersToDB() {
+      try {
+        const names = Array.from(new Set([...Object.keys(state.channels), ...state.videos.map((v) => v.channel).filter(Boolean)]));
+        const foldersMap = {};
+        for (const name of names) { const obj = buildChannelFolderObject(name); foldersMap[obj.folderName] = obj; }
+        saveJson(FOLDERS_STORAGE_KEY, foldersMap);
+        const db = await openOurTubeDB();
+        if (db) { const tx = db.transaction(STORE_FOLDERS, "readwrite"); Object.values(foldersMap).forEach((obj) => tx.objectStore(STORE_FOLDERS).put(obj)); }
+      } catch {}
+    }
+
+    async function restoreDatabaseOnStartup() {
+      try {
+        let restored = 0;
+        if (await OurTubeRepoSync.loadFromRepositoryFolders()) restored++;
+        const db = await openOurTubeDB();
+        if (db) {
+          const folders = await new Promise((resolve) => { const tx = db.transaction(STORE_FOLDERS, "readonly"); const req = tx.objectStore(STORE_FOLDERS).getAll(); req.onsuccess = () => resolve(req.result || []); req.onerror = () => resolve([]); });
+          if (folders.length > 0) {
+            const videoById = new Map(state.videos.map((v) => [v.id, v]));
+            folders.forEach((folder) => {
+              if (folder.channelName && folder.channelProfile && !state.channels[folder.channelName]) state.channels[folder.channelName] = folder.channelProfile;
+              (folder.videos || []).forEach((v) => { if (!videoById.has(v.id)) { videoById.set(v.id, v); state.videos.push(v); restored++; } });
+            });
+          }
+        }
+        const videoFiles = await loadAllVideoFilesFromDB();
+        videoFiles.forEach((rec) => { if (rec && rec.videoId && rec.blob && !sessionObjectUrls.has(rec.videoId)) sessionObjectUrls.set(rec.videoId, URL.createObjectURL(rec.blob)); });
+        if (restored > 0 || videoFiles.length > 0) render();
+      } catch {}
+    }
+
+    function loadJson(key, fallback) { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; } }
+    function saveJson(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
+
+    const savedPrefs = loadJson(USER_PREFS_STORAGE_KEY, {});
+    const state = {
+      videos: loadJson(VIDEOS_STORAGE_KEY, []),
+      channels: loadJson(CHANNELS_STORAGE_KEY, {}),
+      currentUserEmail: loadJson(CURRENT_USER_STORAGE_KEY, null),
+      savedCredentials: loadJson(SAVED_CREDENTIALS_STORAGE_KEY, []),
+      notifications: loadJson(NOTIFICATIONS_STORAGE_KEY, []),
+      metricsEvents: loadJson(METRICS_EVENTS_STORAGE_KEY, []),
+      section: "home", category: "Všetko", search: "", viewMode: "grid",
+      activeVideoId: null, activeChannelName: null, activeChannelTab: "home", activeBitIndex: 0,
+      studioMode: false, studioTab: "dashboard", studioSelectedVideoId: null, studioTimeframe: "28d",
+      likedIds: new Set(savedPrefs.likedIds || []), dislikedIds: new Set(savedPrefs.dislikedIds || []),
+      watchLaterIds: new Set(savedPrefs.watchLaterIds || []), subscribedChannels: new Set(savedPrefs.subscribedChannels || []),
+      historyIds: Array.isArray(savedPrefs.historyIds) ? savedPrefs.historyIds : []
+    };
+
+    const playbackSession = { videoId: null, watchedSeconds: 0, viewCountedInThisSession: false, isSimulatedPlaying: false, simCurrentTime: 0, simDuration: 180, speed: 1, quality: "1080p", timerId: null };
+
+    function saveUserPrefs() { saveJson(USER_PREFS_STORAGE_KEY, { likedIds: [...state.likedIds], dislikedIds: [...state.dislikedIds], watchLaterIds: [...state.watchLaterIds], subscribedChannels: [...state.subscribedChannels], historyIds: state.historyIds }); }
+    function saveNotifications() { saveJson(NOTIFICATIONS_STORAGE_KEY, state.notifications); renderNotifications(); }
+    function saveCredentialsRecord(channelName, email, password) {
+      if (!email) return;
+      const lower = email.toLowerCase(), idx = state.savedCredentials.findIndex((c) => c.email.toLowerCase() === lower);
+      const entry = { channelName, email, password, updatedAt: new Date().toISOString() };
+      if (idx >= 0) state.savedCredentials[idx] = entry; else state.savedCredentials.unshift(entry);
+      saveJson(SAVED_CREDENTIALS_STORAGE_KEY, state.savedCredentials);
+    }
+    function saveVideos() { saveJson(VIDEOS_STORAGE_KEY, state.videos); syncAllChannelFoldersToDB(); }
+    function saveChannels() { saveJson(CHANNELS_STORAGE_KEY, state.channels); syncAllChannelFoldersToDB(); }
+    function saveCurrentUser() { saveJson(CURRENT_USER_STORAGE_KEY, state.currentUserEmail); }
+    function saveMetricsEvents() { saveJson(METRICS_EVENTS_STORAGE_KEY, state.metricsEvents); syncAllChannelFoldersToDB(); }
+
+    function addNotification(notif) {
+      state.notifications.unshift({ id: "notif_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7), read: false, date: new Date().toLocaleString("sk-SK"), ...notif });
+      if (state.notifications.length > 100) state.notifications = state.notifications.slice(0, 100);
+      saveNotifications();
+    }
+    function notifyCommentOnVideo(video, commentObj, authorChannel) {
+      if (!video || !commentObj) return;
+      addNotification({ type: "comment", recipientChannel: video.channel, videoId: video.id, videoTitle: video.title, commentId: commentObj.id, authorName: commentObj.author, authorAvatar: (authorChannel && authorChannel.avatarDataUrl) || "", commentText: commentObj.text });
+    }
+    function notifySubscribersNewVideo(video) {
+      if (!video || (video.visibility || "public") !== "public") return;
+      if (state.subscribedChannels.has(video.channel)) {
+        const chRec = state.channels[video.channel];
+        addNotification({ type: "new_video", videoId: video.id, videoTitle: video.title, channelName: video.channel, channelAvatar: (chRec && chRec.avatarDataUrl) || "", videoType: video.type || "video" });
+      }
+    }
+    function renderNotifications() {
+      const listEl = document.getElementById("notifList"), badgeEl = document.getElementById("notifBadgeCount");
+      if (!listEl) return;
+      const unreadCount = state.notifications.filter((n) => !n.read).length;
+      if (badgeEl) { if (unreadCount > 0) { badgeEl.style.display = "inline-block"; badgeEl.textContent = unreadCount > 99 ? "99+" : String(unreadCount); } else badgeEl.style.display = "none"; }
+      if (state.notifications.length === 0) { listEl.innerHTML = `<div class="dropdown-item"><span>Žiadne nové upozornenia.</span></div>`; return; }
+      listEl.innerHTML = state.notifications.map((n) => `<div class="notif-card ${n.read ? "" : "unread"}"><div class="notif-body"><div class="notif-title">${escapeHtml(n.authorName || n.channelName || "OurTube")}: <button type="button" class="link-btn" data-notif-open-video="${n.videoId}">${escapeHtml(n.videoTitle || "")}</button></div>${n.commentText ? `<div class="notif-comment-preview">${escapeHtml(n.commentText)}</div>` : ""}<div class="notif-meta">${escapeHtml(n.date || "")}</div></div></div>`).join("");
+    }
+    function recordMetricEvent(type, video = null, channelName = "") {
+      state.metricsEvents.push({ type, videoId: video ? video.id : null, channel: channelName || (video ? video.channel : ""), ts: Date.now() });
+      if (state.metricsEvents.length > 5000) state.metricsEvents = state.metricsEvents.slice(-5000);
+      saveMetricsEvents();
+    }
+    function formatDuration(seconds) {
+      if (!Number.isFinite(seconds) || seconds <= 0) return "0:00";
+      const total = Math.round(seconds), h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+      return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+    }
+    function parseDurationToSeconds(durStr = "3:00") {
+      const parts = String(durStr).split(":").map((n) => parseInt(n, 10) || 0);
+      return parts.length === 3 ? Math.max(30, parts[0] * 3600 + parts[1] * 60 + parts[2]) : (parts.length === 2 ? Math.max(30, parts[0] * 60 + parts[1]) : 180);
+    }
+    function getLoggedInChannel() {
+      if (!state.currentUserEmail) return null;
+      return Object.values(state.channels).find((c) => c.email && c.email.toLowerCase() === state.currentUserEmail.toLowerCase()) || null;
+    }
+    function isOwnChannel(channelName) {
+      const loggedIn = getLoggedInChannel();
+      return !!(loggedIn && channelName && loggedIn.name.toLowerCase() === channelName.toLowerCase());
+    }
+    function ensureChannelRecord(channelName) {
+      const cleanName = (channelName || "").trim();
+      if (!cleanName) return null;
+      const existingKey = Object.keys(state.channels).find((k) => k.toLowerCase() === cleanName.toLowerCase());
+      if (existingKey) return state.channels[existingKey];
+      const record = { name: cleanName, folderName: sanitizeFolderName(cleanName), email: "", password: "", avatarDataUrl: "", bannerDataUrl: "", description: "", baseSubscribers: 0, socialLinks: [], playlists: [], communityPosts: [] };
+      state.channels[cleanName] = record; saveChannels(); return record;
+    }
+    function getSubscriberCount(channelName) { return (state.channels[channelName]?.baseSubscribers || 0) + (state.subscribedChannels.has(channelName) ? 1 : 0); }
+    function renderThumbnailContent(video) {
+      const dur = video.duration || "0:00";
+      if (video.thumbnailDataUrl) return `<img class="thumb-img" src="${video.thumbnailDataUrl}" alt="${escapeHtml(video.title)}" /><div class="thumb-overlay-icon">▶</div><span class="duration-tag">${escapeHtml(dur)}</span>`;
+      return `<span style="font-size:1.4rem;">▶</span><span style="font-size:0.78rem; color:#a8b7cf;">${escapeHtml(video.category)}</span><span class="duration-tag">${escapeHtml(dur)}</span>`;
+    }
+
+    const sidebar = document.getElementById("sidebar"), mainContent = document.getElementById("mainContent"), categoryBar = document.getElementById("categoryBar"),
+      statusBanner = document.getElementById("statusBanner"), feedContainer = document.getElementById("feedContainer"), menuToggleBtn = document.getElementById("menuToggleBtn"),
+      feedOutput = document.getElementById("feedOutput"), statusText = document.getElementById("statusText"), searchInput = document.getElementById("searchInput"),
+      searchClearBtn = document.getElementById("searchClearBtn"), uploadModal = document.getElementById("uploadModal"), uploadForm = document.getElementById("uploadForm"),
+      authChannelModal = document.getElementById("authChannelModal"), authModalTitle = document.getElementById("authModalTitle"), authModalBody = document.getElementById("authModalBody"),
+      githubModal = document.getElementById("githubModal"), notifDropdown = document.getElementById("notifDropdown"), profileDropdown = document.getElementById("profileDropdown"),
+      profileBtn = document.getElementById("profileBtn"), headerModeBadge = document.getElementById("headerModeBadge"), toastEl = document.getElementById("toast");
+
+    function showToast(msg) { toastEl.textContent = msg; toastEl.classList.add("show"); clearTimeout(showToast._t); showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2800); }
+    function updateHeaderProfileButton() {
+      const ch = getLoggedInChannel();
+      if (ch && ch.avatarDataUrl) profileBtn.innerHTML = `<img src="${ch.avatarDataUrl}" alt="${escapeHtml(ch.name)}" />`;
+      else profileBtn.textContent = ch ? ch.name.slice(0, 2).toUpperCase() : "OT";
+    }
+    function stopSessionTimer() { if (playbackSession.timerId) { clearInterval(playbackSession.timerId); playbackSession.timerId = null; } playbackSession.isSimulatedPlaying = false; }
+    function initWatchSession(videoId) {
+      stopSessionTimer(); const vid = state.videos.find((v) => v.id === videoId);
+      playbackSession.videoId = videoId; playbackSession.watchedSeconds = 0; playbackSession.viewCountedInThisSession = false;
+      playbackSession.simDuration = vid ? parseDurationToSeconds(vid.duration) : 180;
+    }
+    function addWatchedSecond(videoId) {
+      if (playbackSession.videoId !== videoId) return;
+      playbackSession.watchedSeconds += 1;
+      const vid = state.videos.find((v) => v.id === videoId);
+      if (vid) recordMetricEvent("watch_sec", vid);
+      updateWatchProgressUI();
+      if (!playbackSession.viewCountedInThisSession && playbackSession.watchedSeconds >= REQUIRED_WATCH_SECONDS) {
+        playbackSession.viewCountedInThisSession = true;
+        if (vid) {
+          vid.views = (vid.views || 0) + 1; saveVideos(); recordMetricEvent("view", vid);
+          if (OurTubeGitHub.isReady() && OurTubeGitHub.getConfig().autoSync) OurTubeGitHub.syncChannelMetrics(vid.channel).catch(() => {});
+          const el = document.getElementById("watchViewsCount"); if (el) el.textContent = formatViews(vid.views);
+        }
+        updateWatchProgressUI();
+      }
+    }
+    function formatViews(c = 0) { return `${c} ${c === 1 ? "zhliadnutie" : c >= 2 && c <= 4 ? "zhliadnutia" : "zhliadnutí"}`; }
+    function formatSubscribers(c = 0) { return `${c} ${c === 1 ? "odberateľ" : c >= 2 && c <= 4 ? "odberatelia" : "odberateľov"}`; }
+
+    function getFilteredVideos() {
+      return state.videos.filter((video) => {
+        if ((video.visibility || "public") !== "public") return false;
+        if (state.section === "liked" && !state.likedIds.has(video.id)) return false;
+        if (state.section === "watch-later" && !state.watchLaterIds.has(video.id)) return false;
+        if (state.section === "subscriptions" && !state.subscribedChannels.has(video.channel)) return false;
+        if (state.section === "history" && !state.historyIds.includes(video.id)) return false;
+        if (state.category !== "Všetko" && video.category !== state.category) return false;
+        if (state.search.trim() !== "") {
+          const q = state.search.trim().toLowerCase();
+          if (!`${video.title} ${video.channel} ${video.category} ${video.description}`.toLowerCase().includes(q)) return false;
+        }
+        return true;
+      });
+    }
+    function openVideoPage(videoId) {
+      if (!state.videos.some((v) => v.id === videoId)) return;
+      state.studioMode = false; state.activeChannelName = null; state.activeVideoId = videoId;
+      state.historyIds = [videoId, ...state.historyIds.filter((id) => id !== videoId)]; saveUserPrefs(); initWatchSession(videoId); render();
+    }
+    function openChannelPage(channelName) { stopSessionTimer(); state.studioMode = false; state.activeVideoId = null; state.activeChannelName = channelName; ensureChannelRecord(channelName); render(); }
+    function openStudio(tab = "dashboard") { stopSessionTimer(); state.studioMode = true; state.studioTab = tab; state.activeVideoId = null; state.activeChannelName = null; render(); }
+
+    function render() {
+      updateHeaderProfileButton(); renderSubscriptionsSidebar(); renderNotifications();
+      if (state.studioMode) { headerModeBadge.textContent = "ŠTÚDIO"; sidebar.style.display = "none"; mainContent.style.marginLeft = "0"; categoryBar.classList.add("hidden"); statusBanner.style.display = "none"; feedContainer.style.padding = "0"; renderStudioApp(); return; }
+      headerModeBadge.textContent = "SK"; sidebar.style.display = ""; mainContent.style.marginLeft = ""; feedContainer.style.padding = "";
+      if (state.activeVideoId) { const v = state.videos.find((x) => x.id === state.activeVideoId); if (v) { categoryBar.classList.add("hidden"); statusBanner.style.display = "none"; renderWatchPage(v); return; } state.activeVideoId = null; }
+      if (state.activeChannelName) { categoryBar.classList.add("hidden"); statusBanner.style.display = "none"; renderChannelPage(state.activeChannelName); return; }
+      categoryBar.classList.remove("hidden"); statusBanner.style.display = "flex";
+      const filtered = getFilteredVideos();
+      statusText.innerHTML = `Sekcia: <strong>${state.section}</strong> · Kategória: <strong>${state.category}</strong> · Videí: <strong>${filtered.length}</strong>`;
+      if (filtered.length === 0) {
+        feedOutput.innerHTML = `<div class="empty-state"><div class="empty-icon">▶</div><h2>Zatiaľ tu nie sú žiadne videá</h2><p>Nahrajte svoje prvé video alebo nastavte GitHub úložisko.</p><div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;"><button class="btn-primary" id="emptyUploadBtn">+ Nahrať video</button><button class="btn-secondary" id="emptyGhBtn">GitHub nastavenia</button></div></div>`;
+        document.getElementById("emptyUploadBtn")?.addEventListener("click", openUploadModal);
+        document.getElementById("emptyGhBtn")?.addEventListener("click", openGithubModal);
+        return;
+      }
+      feedOutput.innerHTML = `<div class="videos-grid ${state.viewMode === "list" ? "list-view" : ""}">${filtered.map((video) => {
+        const isLiked = state.likedIds.has(video.id), isSaved = state.watchLaterIds.has(video.id), isSub = state.subscribedChannels.has(video.channel);
+        return `<article class="video-card"><div class="thumb-placeholder" data-open-video="${video.id}">${renderThumbnailContent(video)}</div><div class="video-body"><h3 class="video-title" data-open-video="${video.id}">${escapeHtml(video.title)}</h3><div class="video-meta"><button type="button" class="channel-inline-link" data-open-channel="${escapeHtml(video.channel)}">${escapeHtml(video.channel)}</button> · ${formatViews(video.views || 0)}</div><div class="video-actions"><div style="display:flex; gap:6px;"><button class="action-pill ${isLiked ? "active" : ""}" data-action="like" data-id="${video.id}">👍 ${(video.baseLikes || 0) + (isLiked ? 1 : 0)}</button><button class="action-pill ${isSaved ? "active" : ""}" data-action="save" data-id="${video.id}">${isSaved ? "Uložené" : "Neskôr"}</button><button class="action-pill ${isSub ? "active" : ""}" data-action="sub" data-channel="${escapeHtml(video.channel)}">${isSub ? "Odoberané" : "Odoberať"}</button></div><button class="action-pill" data-action="delete" data-id="${video.id}" title="Odstrániť">✕</button></div></div></article>`;
+      }).join("")}</div>`;
+    }
+
+    function renderStudioApp() {
+      const names = Array.from(new Set([...Object.keys(state.channels), ...state.videos.map((v) => v.channel).filter(Boolean)]));
+      const mainHtml = state.studioTab === "folders"
+        ? `<div class="studio-header-row"><h1>Priečinky kanálov</h1><button class="btn-primary btn-sm" id="studioGhSyncBtn">☁ Sync GitHub</button></div><div class="studio-dashboard-grid">${names.map((n) => { const f = buildChannelFolderObject(n); return `<div class="studio-card"><h3>📁 ${escapeHtml(f.folderName)}</h3><div class="folder-tree">videos/${escapeHtml(f.folderName)}/\nmetrics/${escapeHtml(f.folderName)}/latest.json (views: ${f.metrics.totalViews})</div></div>`; }).join("")}</div>`
+        : `<div class="studio-header-row"><h1>OurTube Štúdio</h1><button class="btn-primary btn-sm" id="studioUploadBtn">+ Nahrať video</button></div><div class="studio-table-wrap"><table class="studio-table"><thead><tr><th>Názov</th><th>Kanál</th><th>Zhliadnutia</th><th>Akcia</th></tr></thead><tbody>${state.videos.map((v) => `<tr><td>${escapeHtml(v.title)}</td><td>${escapeHtml(v.channel)}</td><td>${v.views || 0}</td><td><button class="btn-secondary btn-sm" data-action="delete" data-id="${v.id}">Zmazať</button></td></tr>`).join("")}</tbody></table></div>`;
+      feedOutput.innerHTML = `<div class="studio-shell"><aside class="studio-sidebar"><div class="studio-profile-box"><strong>OurTube Štúdio</strong></div><button class="nav-item ${state.studioTab === "dashboard" ? "active" : ""}" data-studio-tab="dashboard">🎬 Videá</button><button class="nav-item ${state.studioTab === "folders" ? "active" : ""}" data-studio-tab="folders">📁 Priečinky</button><button class="btn-secondary btn-sm" id="studioBackBtn" style="margin-top:auto;">← Späť</button></aside><div class="studio-main">${mainHtml}</div></div>`;
+      document.getElementById("studioBackBtn")?.addEventListener("click", () => { state.studioMode = false; render(); });
+      document.getElementById("studioUploadBtn")?.addEventListener("click", openUploadModal);
+      document.getElementById("studioGhSyncBtn")?.addEventListener("click", async () => { await OurTubeGitHub.syncAll(); showToast("Synchronizované s GitHubom."); });
+      feedOutput.querySelectorAll("[data-studio-tab]").forEach((b) => b.addEventListener("click", () => { state.studioTab = b.dataset.studioTab; renderStudioApp(); }));
+    }
+
+    function renderChannelPage(channelName) {
+      const ch = ensureChannelRecord(channelName), vids = state.videos.filter((v) => v.channel === channelName);
+      feedOutput.innerHTML = `<div class="channel-page"><button class="btn-secondary btn-sm" id="chBackBtn">← Späť</button><div class="channel-header-card"><div><h1>${escapeHtml(ch.name)}</h1><div class="video-meta">${formatSubscribers(getSubscriberCount(channelName))} · ${vids.length} videí</div></div></div><div class="panel-card"><div class="videos-grid">${vids.map((v) => `<article class="video-card"><div class="thumb-placeholder" data-open-video="${v.id}">${renderThumbnailContent(v)}</div><div class="video-body"><h4 class="video-title" data-open-video="${v.id}">${escapeHtml(v.title)}</h4></div></article>`).join("")}</div></div></div>`;
+      document.getElementById("chBackBtn")?.addEventListener("click", () => { state.activeChannelName = null; render(); });
+    }
+
+    function renderWatchPage(video) {
+      const videoUrl = OurTubeRepoSync.resolveVideoUrl(video), comments = video.comments || [], loggedIn = getLoggedInChannel();
+      feedOutput.innerHTML = `<div class="watch-layout"><div class="watch-top-bar"><button class="btn-secondary" id="backToFeedBtn">← Späť</button><span class="video-meta"><code>${escapeHtml(video.repoVideoPath || `videos/${video.folderName}/`)}</code></span></div><div class="player-shell"><div class="player-stage">${videoUrl ? `<video id="mainVideoElement" src="${videoUrl}" ${video.thumbnailDataUrl ? `poster="${video.thumbnailDataUrl}"` : ""} controls playsinline></video>` : `<div class="sim-player-overlay">Video nie je dostupné.</div>`}</div><div class="custom-player-controls"><span class="view-progress-pill" id="watchProgressPill">0 / ${REQUIRED_WATCH_SECONDS} s</span></div></div><div class="watch-info-card"><h1 class="watch-title">${escapeHtml(video.title)}</h1><div class="watch-stats"><strong id="watchViewsCount">${formatViews(video.views || 0)}</strong> · <button class="channel-inline-link" data-open-channel="${escapeHtml(video.channel)}">${escapeHtml(video.channel)}</button></div></div><div class="comments-card"><div class="comments-header">Komentáre (${comments.length})</div>${loggedIn ? `<form class="comment-form" id="commentForm"><div class="comment-form-row"><input type="text" class="form-control" id="commentTextInput" placeholder="Napíšte komentár..." required /><button type="submit" class="btn-primary">Odoslať</button></div></form>` : `<div class="comment-login-prompt"><span>Pre komentovanie sa prihláste.</span><button type="button" class="btn-primary btn-sm" data-open-auth-prompt="login">Prihlásiť sa</button></div>`}<div class="comment-list">${comments.map((c) => `<div class="comment-item"><div class="comment-content"><div class="comment-author-line"><span class="comment-author">${escapeHtml(c.author)}</span><span class="comment-date">${escapeHtml(c.date)}</span></div><p class="comment-text">${escapeHtml(c.text)}</p></div></div>`).join("")}</div></div></div>`;
+      document.getElementById("backToFeedBtn")?.addEventListener("click", () => { stopSessionTimer(); state.activeVideoId = null; render(); });
+      const el = document.getElementById("mainVideoElement");
+      if (el) {
+        let last = 0, acc = 0;
+        el.addEventListener("play", () => { last = el.currentTime; });
+        el.addEventListener("timeupdate", () => { if (el.paused || el.seeking) { last = el.currentTime; return; } const d = el.currentTime - last; last = el.currentTime; if (d > 0 && d < 5) { acc += d; while (acc >= 1) { acc -= 1; addWatchedSecond(video.id); } } });
+      }
+      document.getElementById("commentForm")?.addEventListener("submit", (e) => {
+        e.preventDefault(); const ch = getLoggedInChannel(); if (!ch) return;
+        const txt = document.getElementById("commentTextInput").value.trim(); if (!txt) return;
+        video.comments = video.comments || [];
+        const c = { id: "cmt_" + Date.now(), author: ch.name, text: txt, date: new Date().toLocaleString("sk-SK") };
+        video.comments.unshift(c); saveVideos(); notifyCommentOnVideo(video, c, ch); renderWatchPage(video);
+      });
+    }
+    function updateWatchProgressUI() { const p = document.getElementById("watchProgressPill"); if (p) p.textContent = playbackSession.viewCountedInThisSession ? "✓ Zarátané" : `${playbackSession.watchedSeconds} / ${REQUIRED_WATCH_SECONDS} s`; }
+    function renderSubscriptionsSidebar() {
+      const el = document.getElementById("subscriptionsList");
+      el.innerHTML = state.subscribedChannels.size ? [...state.subscribedChannels].map((ch) => `<button type="button" class="sub-channel-link" data-open-channel="${escapeHtml(ch)}">• ${escapeHtml(ch)}</button>`).join("") : "Zatiaľ nemáte žiadne odbery.";
+    }
+    function escapeHtml(s = "") { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+    function openGithubModal() {
+      const cfg = OurTubeGitHub.getConfig();
+      document.getElementById("ghOwnerInput").value = cfg.owner || "";
+      document.getElementById("ghRepoInput").value = cfg.repo || "";
+      document.getElementById("ghBranchInput").value = cfg.branch || "main";
+      document.getElementById("ghBasePathInput").value = cfg.basePath || "";
+      document.getElementById("ghTokenInput").value = cfg.token || "";
+      document.getElementById("ghAutoSyncCheckbox").checked = cfg.autoSync !== false;
+      githubModal.classList.add("open");
+    }
+    function closeGithubModal() { githubModal.classList.remove("open"); }
+    document.getElementById("dropdownGithubBtn").addEventListener("click", () => { profileDropdown.classList.remove("open"); openGithubModal(); });
+    document.getElementById("closeGithubModalBtn").addEventListener("click", closeGithubModal);
+    githubModal.addEventListener("click", (e) => { if (e.target === githubModal) closeGithubModal(); });
+    document.getElementById("githubConfigForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      OurTubeGitHub.configure({
+        owner: document.getElementById("ghOwnerInput").value.trim(),
+        repo: document.getElementById("ghRepoInput").value.trim(),
+        branch: document.getElementById("ghBranchInput").value.trim() || "main",
+        basePath: document.getElementById("ghBasePathInput").value.trim(),
+        token: document.getElementById("ghTokenInput").value.trim(),
+        autoSync: document.getElementById("ghAutoSyncCheckbox").checked
+      });
+      closeGithubModal(); showToast("GitHub nastavenia uložené.");
+    });
+    document.getElementById("ghSyncNowBtn").addEventListener("click", async () => {
+      try { await OurTubeGitHub.syncAll(); showToast("Synchronizácia s GitHubom dokončená."); } catch (err) { showToast(err.message); }
+    });
+
+    let pendingUploadThumbDataUrl = "", pendingDetectedDuration = "0:00";
+    const videoFileInput = document.getElementById("videoFileInput"), videoThumbInput = document.getElementById("videoThumbInput");
+    videoFileInput.addEventListener("change", (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      const u = URL.createObjectURL(f), p = document.createElement("video"); p.preload = "metadata"; p.src = u;
+      p.onloadedmetadata = () => { pendingDetectedDuration = formatDuration(p.duration); document.getElementById("detectedDurationLabel").textContent = `Dĺžka: ${pendingDetectedDuration}`; URL.revokeObjectURL(u); };
+    });
+    videoThumbInput.addEventListener("change", (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      const r = new FileReader(); r.onload = () => { pendingUploadThumbDataUrl = r.result; document.getElementById("uploadThumbPreviewImg").src = r.result; document.getElementById("uploadThumbPreviewBox").style.display = "block"; }; r.readAsDataURL(f);
+    });
+    function openUploadModal() { const ch = getLoggedInChannel(); if (ch) document.getElementById("videoChannelInput").value = ch.name; uploadModal.classList.add("open"); }
+    function closeUploadModal() { uploadModal.classList.remove("open"); uploadForm.reset(); pendingUploadThumbDataUrl = ""; pendingDetectedDuration = "0:00"; document.getElementById("uploadThumbPreviewBox").style.display = "none"; }
+    document.getElementById("openUploadBtn").addEventListener("click", openUploadModal);
+    document.getElementById("sidebarUploadBtn").addEventListener("click", openUploadModal);
+    document.getElementById("dropdownUploadBtn").addEventListener("click", () => { profileDropdown.classList.remove("open"); openUploadModal(); });
+    document.getElementById("closeModalBtn").addEventListener("click", closeUploadModal);
+    document.getElementById("cancelUploadBtn").addEventListener("click", closeUploadModal);
+
+    uploadForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = document.getElementById("videoTitleInput").value.trim(), channel = document.getElementById("videoChannelInput").value.trim();
+      const type = document.getElementById("videoTypeInput").value || "video", visibility = document.getElementById("videoVisibilityInput").value || "public";
+      const category = document.getElementById("videoCategoryInput").value, description = document.getElementById("videoDescInput").value.trim();
+      const file = videoFileInput.files?.[0] || null;
+      if (!title || !channel) return;
+      ensureChannelRecord(channel);
+      const videoId = "vid_" + Date.now();
+      if (file) { sessionObjectUrls.set(videoId, URL.createObjectURL(file)); await saveVideoFileToDB(videoId, channel, file); }
+      const newVideo = {
+        id: videoId, title, channel, folderName: sanitizeFolderName(channel), type, visibility,
+        thumbnailDataUrl: pendingUploadThumbDataUrl || "", category, description, duration: file ? pendingDetectedDuration : "0:45",
+        fileSize: file ? file.size : 0, views: 0, baseLikes: 0, baseDislikes: 0, comments: [], createdAt: new Date().toLocaleDateString("sk-SK")
+      };
+      state.videos.unshift(newVideo); saveVideos(); notifySubscribersNewVideo(newVideo);
+      if (OurTubeGitHub.isReady() && OurTubeGitHub.getConfig().autoSync) {
+        try {
+          await OurTubeGitHub.uploadVideo({ video: newVideo, videoFile: file, thumbnailDataUrl: pendingUploadThumbDataUrl });
+          saveVideos();
+          showToast("Video a miniatúra nahrané do GitHubu.");
+        } catch (err) {
+          showToast("Uložené lokálne, GitHub sync zlyhal: " + err.message);
+        }
+      } else {
+        showToast("Video uložené lokálne.");
+      }
+      closeUploadModal(); render();
+    });
+
+    function openAuthModal(mode = "create") {
+      authChannelModal.classList.add("open");
+      authModalTitle.textContent = mode === "login" ? "Prihlásenie" : "Vytvoriť kanál";
+      authModalBody.innerHTML = `<form id="authForm" style="display:flex; flex-direction:column; gap:12px;"><input type="text" class="form-control" id="authName" placeholder="Názov kanála *" required /><input type="email" class="form-control" id="authEmail" placeholder="E-mail *" required /><input type="password" class="form-control" id="authPass" placeholder="Heslo *" required /><button type="submit" class="btn-primary btn-sm">Potvrdiť</button></form>`;
+      document.getElementById("authForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const name = document.getElementById("authName").value.trim(), email = document.getElementById("authEmail").value.trim(), password = document.getElementById("authPass").value;
+        state.channels[name] = { ...(state.channels[name] || {}), name, folderName: sanitizeFolderName(name), email, password, socialLinks: [], playlists: [], communityPosts: [] };
+        state.currentUserEmail = email; saveCredentialsRecord(name, email, password); saveChannels(); saveCurrentUser();
+        if (OurTubeGitHub.isReady() && OurTubeGitHub.getConfig().autoSync) await OurTubeGitHub.syncChannelsConfig().catch(() => {});
+        authChannelModal.classList.remove("open"); render();
+      });
+    }
+    document.getElementById("closeAuthModalBtn").addEventListener("click", () => authChannelModal.classList.remove("open"));
+
+    document.addEventListener("click", (e) => {
+      const authBtn = e.target.closest("[data-open-auth-prompt]"); if (authBtn) return openAuthModal(authBtn.dataset.openAuthPrompt || "login");
+      const chBtn = e.target.closest("[data-open-channel]"); if (chBtn) { e.preventDefault(); return openChannelPage(chBtn.dataset.openChannel); }
+      const vidBtn = e.target.closest("[data-open-video]"); if (vidBtn && !e.target.closest("[data-action]")) return openVideoPage(vidBtn.dataset.openVideo);
+      if (!notifDropdown.contains(e.target) && !e.target.closest("#notifBtn")) notifDropdown.classList.remove("open");
+      if (!profileDropdown.contains(e.target) && !e.target.closest("#profileBtn")) profileDropdown.classList.remove("open");
+    });
+
+    feedOutput.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-action]"); if (!btn) return;
+      const action = btn.dataset.action, id = btn.dataset.id, vid = state.videos.find((v) => v.id === id);
+      if (action === "like") { if (state.likedIds.has(id)) state.likedIds.delete(id); else { state.likedIds.add(id); state.dislikedIds.delete(id); recordMetricEvent("like", vid); } saveUserPrefs(); render(); }
+      else if (action === "save") { if (state.watchLaterIds.has(id)) state.watchLaterIds.delete(id); else state.watchLaterIds.add(id); saveUserPrefs(); render(); }
+      else if (action === "sub") { const ch = btn.dataset.channel; if (state.subscribedChannels.has(ch)) state.subscribedChannels.delete(ch); else { state.subscribedChannels.add(ch); recordMetricEvent("sub", null, ch); } saveUserPrefs(); render(); }
+      else if (action === "delete" && vid) {
+        if (state.channels[vid.channel]?.email && !isOwnChannel(vid.channel)) return showToast("Môžete mazať len vlastné videá.");
+        state.videos = state.videos.filter((v) => v.id !== id);
+        await deleteVideoFileFromDB(id);
+        saveVideos();
+        if (OurTubeGitHub.isReady() && OurTubeGitHub.getConfig().autoSync) {
+          try { await OurTubeGitHub.deleteVideo(vid); showToast("Video odstránené lokálne aj z GitHubu."); }
+          catch (err) { showToast("Odstránené lokálne, GitHub mazanie zlyhalo: " + err.message); }
+        } else showToast("Video odstránené.");
+        render();
+      }
+    });
+
+    document.getElementById("menuToggleBtn").addEventListener("click", () => { if (window.innerWidth <= 860) sidebar.classList.toggle("mobile-open"); else { sidebar.classList.toggle("collapsed"); mainContent.classList.toggle("expanded"); } });
+    document.getElementById("logoHomeBtn").addEventListener("click", (e) => { e.preventDefault(); state.studioMode = false; state.activeVideoId = null; state.activeChannelName = null; state.section = "home"; state.category = "Všetko"; render(); });
+    document.querySelectorAll(".nav-item[data-section]").forEach((b) => b.addEventListener("click", () => { stopSessionTimer(); state.studioMode = false; state.activeVideoId = null; state.activeChannelName = null; state.section = b.dataset.section; render(); }));
+    document.getElementById("sidebarStudioBtn").addEventListener("click", () => openStudio("dashboard"));
+    document.getElementById("dropdownStudioBtn").addEventListener("click", () => { profileDropdown.classList.remove("open"); openStudio("dashboard"); });
+    document.getElementById("categoryChips").addEventListener("click", (e) => { const c = e.target.closest(".chip"); if (!c) return; state.category = c.dataset.category; document.querySelectorAll(".chip").forEach((x) => x.classList.remove("active")); c.classList.add("active"); render(); });
+    document.getElementById("gridViewBtn").addEventListener("click", () => { state.viewMode = "grid"; render(); });
+    document.getElementById("listViewBtn").addEventListener("click", () => { state.viewMode = "list"; render(); });
+    searchInput.addEventListener("input", () => { state.search = searchInput.value; searchClearBtn.classList.toggle("visible", state.search.length > 0); render(); });
+    searchClearBtn.addEventListener("click", () => { searchInput.value = ""; state.search = ""; searchClearBtn.classList.remove("visible"); render(); });
+    document.getElementById("resetFiltersBtn").addEventListener("click", () => { state.category = "Všetko"; state.search = ""; searchInput.value = ""; render(); });
+    document.getElementById("notifBtn").addEventListener("click", (e) => { e.stopPropagation(); profileDropdown.classList.remove("open"); notifDropdown.classList.toggle("open"); renderNotifications(); });
+    profileBtn.addEventListener("click", (e) => {
+      e.stopPropagation(); notifDropdown.classList.remove("open");
+      const ch = getLoggedInChannel();
+      document.getElementById("profileMenuTitle").textContent = ch ? ch.name : "Účet OurTube";
+      document.getElementById("profileMenuDynamic").innerHTML = ch
+        ? `<button type="button" class="dropdown-item" id="menuOpenMyCh"><span>Môj kanál</span><span>▶</span></button>`
+        : `<button type="button" class="dropdown-item" id="menuCreateCh"><span>Vytvoriť kanál</span><span>+</span></button><button type="button" class="dropdown-item" id="menuLoginCh"><span>Prihlásiť sa</span><span>→</span></button>`;
+      document.getElementById("menuOpenMyCh")?.addEventListener("click", () => { profileDropdown.classList.remove("open"); openChannelPage(ch.name); });
+      document.getElementById("menuCreateCh")?.addEventListener("click", () => { profileDropdown.classList.remove("open"); openAuthModal("create"); });
+      document.getElementById("menuLoginCh")?.addEventListener("click", () => { profileDropdown.classList.remove("open"); openAuthModal("login"); });
+      profileDropdown.classList.toggle("open");
+    });
+    document.getElementById("markNotifReadBtn").addEventListener("click", () => { state.notifications.forEach((n) => n.read = true); saveNotifications(); });
+    document.getElementById("clearAllNotifBtn").addEventListener("click", () => { state.notifications = []; saveNotifications(); });
+    document.getElementById("clearAllVideosBtn").addEventListener("click", () => { stopSessionTimer(); state.activeVideoId = null; state.videos = []; saveVideos(); profileDropdown.classList.remove("open"); render(); });
+
+    render();
+    restoreDatabaseOnStartup();
+  </script>
+  <script defer src="./ourtube-github-sync.js"></script>
+</body>
+</html>

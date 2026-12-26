@@ -754,7 +754,6 @@
     async function saveVideoFileToDB(videoId, channelName, file) {
       if (!file) return;
       try {
-        // Požiadame prehliadač o trvalé úložisko (persistent storage), aby veľké súbory nevymazal
         if (navigator.storage && navigator.storage.persist) {
           navigator.storage.persist().catch(() => {});
         }
@@ -888,11 +887,12 @@
         if (ev.videoId && chVideos.some((v) => v.id === ev.videoId)) return true;
         return false;
       });
+      const safeProfile = chRec ? { ...chRec, password: "" } : null;
       return {
         folderName,
         channelName,
         updatedAt: new Date().toISOString(),
-        channelProfile: chRec,
+        channelProfile: safeProfile,
         videos: chVideos,
         metrics: {
           totalViews: chVideos.reduce((s, v) => s + (v.views || 0), 0),
@@ -904,6 +904,235 @@
         }
       };
     }
+
+    /* ================= TICHÁ REPOZITÁROVÁ / PRIEČINKOVÁ SYNCHRONIZÁCIA (BEZ UI ZÁSAHOV) ================= */
+    const OurTubeRepoSync = {
+      manifestPaths: [
+        "./data/manifest.json",
+        "./channels/index.json",
+        "./ourtube-data/manifest.json"
+      ],
+      channelBaseDirs: [
+        "./channels",
+        "./data/channels",
+        "./ourtube-data/channels"
+      ],
+      remoteUrlsCache: new Map(),
+
+      getConfig() {
+        const meta = document.querySelector('meta[name="ourtube-repo-config"]');
+        let parsed = {};
+        if (meta && meta.content) {
+          try { parsed = JSON.parse(meta.content); } catch {}
+        }
+        try {
+          const overrideRaw = localStorage.getItem("ourtube_repo_sync_config_v1");
+          if (overrideRaw) parsed = { ...parsed, ...JSON.parse(overrideRaw) };
+        } catch {}
+        return {
+          manifestUrl: parsed.manifestUrl || "",
+          channelDirs: Array.isArray(parsed.channelDirs) && parsed.channelDirs.length
+            ? parsed.channelDirs
+            : this.channelBaseDirs,
+          github: parsed.github || null
+        };
+      },
+
+      resolveVideoUrl(video) {
+        if (!video) return null;
+        if (sessionObjectUrls.has(video.id)) return sessionObjectUrls.get(video.id);
+        if (video.videoUrl && typeof video.videoUrl === "string") {
+          return video.videoUrl;
+        }
+        if (video.repoVideoPath && typeof video.repoVideoPath === "string") {
+          return video.repoVideoPath;
+        }
+        return null;
+      },
+
+      mergeFolderPayload(folder, metricsOverride) {
+        if (!folder || typeof folder !== "object") return false;
+        let changed = false;
+        const chName = folder.channelName || (folder.channelProfile && folder.channelProfile.name);
+        if (chName) {
+          const existing = state.channels[chName];
+          const incoming = folder.channelProfile || {};
+          if (!existing) {
+            state.channels[chName] = {
+              name: chName,
+              folderName: folder.folderName || sanitizeFolderName(chName),
+              email: "",
+              password: "",
+              avatarDataUrl: incoming.avatarDataUrl || "",
+              bannerDataUrl: incoming.bannerDataUrl || "",
+              description: incoming.description || "",
+              baseSubscribers: incoming.baseSubscribers || 0,
+              socialLinks: Array.isArray(incoming.socialLinks) ? incoming.socialLinks : [],
+              playlists: Array.isArray(incoming.playlists) ? incoming.playlists : [],
+              communityPosts: Array.isArray(incoming.communityPosts) ? incoming.communityPosts : []
+            };
+            changed = true;
+          } else {
+            if (!existing.avatarDataUrl && incoming.avatarDataUrl) { existing.avatarDataUrl = incoming.avatarDataUrl; changed = true; }
+            if (!existing.bannerDataUrl && incoming.bannerDataUrl) { existing.bannerDataUrl = incoming.bannerDataUrl; changed = true; }
+            if (!existing.description && incoming.description) { existing.description = incoming.description; changed = true; }
+          }
+        }
+
+        const videoById = new Map(state.videos.map((v) => [v.id, v]));
+        const videosList = Array.isArray(folder.videos) ? folder.videos : [];
+        videosList.forEach((v) => {
+          if (!v || !v.id) return;
+          const folderPrefix = folder.folderName ? `./channels/${folder.folderName}` : "";
+          const normalized = {
+            ...v,
+            channel: v.channel || chName || "Neznámy kanál",
+            visibility: v.visibility || "public",
+            videoUrl: v.videoUrl || (v.videoFile && folderPrefix ? `${folderPrefix}/${v.videoFile}` : ""),
+            thumbnailDataUrl: v.thumbnailDataUrl || (v.thumbFile && folderPrefix ? `${folderPrefix}/${v.thumbFile}` : "")
+          };
+          if (!videoById.has(v.id)) {
+            videoById.set(v.id, normalized);
+            state.videos.push(normalized);
+            changed = true;
+          } else {
+            const cur = videoById.get(v.id);
+            if (!cur.videoUrl && normalized.videoUrl) cur.videoUrl = normalized.videoUrl;
+            if (!cur.thumbnailDataUrl && normalized.thumbnailDataUrl) cur.thumbnailDataUrl = normalized.thumbnailDataUrl;
+            if ((normalized.views || 0) > (cur.views || 0)) { cur.views = normalized.views; changed = true; }
+          }
+        });
+
+        const metricsObj = metricsOverride || folder.metrics;
+        const eventsList = metricsObj && Array.isArray(metricsObj.events) ? metricsObj.events : [];
+        if (eventsList.length > 0) {
+          const seen = new Set(state.metricsEvents.map((e) => `${e.type}_${e.videoId}_${e.ts}`));
+          eventsList.forEach((ev) => {
+            const k = `${ev.type}_${ev.videoId}_${ev.ts}`;
+            if (!seen.has(k)) {
+              seen.add(k);
+              state.metricsEvents.push(ev);
+              changed = true;
+            }
+          });
+        }
+        return changed;
+      },
+
+      async fetchJsonQuiet(url) {
+        try {
+          const res = await fetch(url, { cache: "no-store" });
+          if (!res.ok) return null;
+          return await res.json();
+        } catch {
+          return null;
+        }
+      },
+
+      async loadFromRepositoryFolders() {
+        const cfg = this.getConfig();
+        let anyChanged = false;
+        const candidateManifests = cfg.manifestUrl
+          ? [cfg.manifestUrl, ...this.manifestPaths]
+          : this.manifestPaths;
+
+        let folderNames = [];
+        for (const mUrl of candidateManifests) {
+          const manifest = await this.fetchJsonQuiet(mUrl);
+          if (manifest) {
+            if (Array.isArray(manifest.channels)) {
+              folderNames = manifest.channels.map((c) => typeof c === "string" ? c : (c.folderName || c.name)).filter(Boolean);
+            }
+            if (Array.isArray(manifest.folders)) {
+              const directFolders = await Promise.all(manifest.folders.map((fUrl) => this.fetchJsonQuiet(fUrl)));
+              directFolders.forEach((f) => { if (this.mergeFolderPayload(f)) anyChanged = true; });
+            }
+            break;
+          }
+        }
+
+        if (folderNames.length === 0) {
+          const localFolders = loadJson(FOLDERS_STORAGE_KEY, {});
+          folderNames = Object.keys(localFolders);
+        }
+
+        for (const folderName of folderNames) {
+          const safe = sanitizeFolderName(folderName);
+          for (const baseDir of cfg.channelDirs) {
+            const [chData, vidsData, metricsData, bundleData] = await Promise.all([
+              this.fetchJsonQuiet(`${baseDir}/${safe}/channel.json`),
+              this.fetchJsonQuiet(`${baseDir}/${safe}/videos.json`),
+              this.fetchJsonQuiet(`${baseDir}/${safe}/metrics.json`),
+              this.fetchJsonQuiet(`${baseDir}/${safe}/folder.json`)
+            ]);
+            if (bundleData && this.mergeFolderPayload(bundleData)) { anyChanged = true; break; }
+            if (chData || vidsData || metricsData) {
+              const payload = {
+                folderName: safe,
+                channelName: (chData && chData.name) || folderName,
+                channelProfile: chData || null,
+                videos: Array.isArray(vidsData) ? vidsData : (vidsData && vidsData.videos) || [],
+                metrics: metricsData || null
+              };
+              if (this.mergeFolderPayload(payload)) anyChanged = true;
+              break;
+            }
+          }
+        }
+
+        if (anyChanged) {
+          saveJson(VIDEOS_STORAGE_KEY, state.videos);
+          saveJson(CHANNELS_STORAGE_KEY, state.channels);
+          saveJson(METRICS_EVENTS_STORAGE_KEY, state.metricsEvents);
+        }
+        return anyChanged;
+      },
+
+      async publishChannelFolderToGitHub(channelName) {
+        const cfg = this.getConfig().github;
+        if (!cfg || !cfg.owner || !cfg.repo || !cfg.token) return false;
+        const branch = cfg.branch || "main";
+        const basePath = (cfg.basePath || "channels").replace(/^\/+|\/+$/g, "");
+        const folderObj = buildChannelFolderObject(channelName);
+        const files = [
+          { path: `${basePath}/${folderObj.folderName}/channel.json`, content: JSON.stringify(folderObj.channelProfile || {}, null, 2) },
+          { path: `${basePath}/${folderObj.folderName}/videos.json`, content: JSON.stringify(folderObj.videos || [], null, 2) },
+          { path: `${basePath}/${folderObj.folderName}/metrics.json`, content: JSON.stringify(folderObj.metrics || {}, null, 2) }
+        ];
+
+        for (const f of files) {
+          const apiUrl = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${f.path}`;
+          let sha = undefined;
+          try {
+            const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, {
+              headers: { Authorization: `Bearer ${cfg.token}`, Accept: "application/vnd.github+json" }
+            });
+            if (getRes.ok) {
+              const info = await getRes.json();
+              sha = info.sha;
+            }
+          } catch {}
+
+          const encoded = btoa(unescape(encodeURIComponent(f.content)));
+          await fetch(apiUrl, {
+            method: "PUT",
+            headers: {
+              Authorization: `Bearer ${cfg.token}`,
+              Accept: "application/vnd.github+json",
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              message: `sync(${folderObj.folderName}): update ${f.path.split("/").pop()}`,
+              content: encoded,
+              branch,
+              ...(sha ? { sha } : {})
+            })
+          }).catch(() => {});
+        }
+        return true;
+      }
+    };
+    window.OurTubeRepoSync = OurTubeRepoSync;
 
     async function syncAllChannelFoldersToDB() {
       try {
@@ -919,60 +1148,71 @@
         saveJson(FOLDERS_STORAGE_KEY, foldersMap);
 
         const db = await openOurTubeDB();
-        if (!db) return;
-        const tx = db.transaction(STORE_FOLDERS, "readwrite");
-        const store = tx.objectStore(STORE_FOLDERS);
-        Object.values(foldersMap).forEach((folderObj) => store.put(folderObj));
+        if (db) {
+          const tx = db.transaction(STORE_FOLDERS, "readwrite");
+          const store = tx.objectStore(STORE_FOLDERS);
+          Object.values(foldersMap).forEach((folderObj) => store.put(folderObj));
+        }
+
+        const ghCfg = OurTubeRepoSync.getConfig().github;
+        if (ghCfg && ghCfg.autoSync && ghCfg.token) {
+          for (const name of allChannelNames) {
+            OurTubeRepoSync.publishChannelFolderToGitHub(name).catch(() => {});
+          }
+        }
       } catch {}
     }
 
     async function restoreDatabaseOnStartup() {
       try {
-        const db = await openOurTubeDB();
-        if (!db) return;
-
-        // 1. Načítanie uložených priečinkov kanálov
-        const folders = await new Promise((resolve) => {
-          const tx = db.transaction(STORE_FOLDERS, "readonly");
-          const req = tx.objectStore(STORE_FOLDERS).getAll();
-          req.onsuccess = () => resolve(req.result || []);
-          req.onerror = () => resolve([]);
-        });
-
         let restoredVideosCount = 0;
-        if (folders.length > 0) {
-          const videoById = new Map(state.videos.map((v) => [v.id, v]));
-          const existingEventsKeys = new Set(state.metricsEvents.map((e) => `${e.type}_${e.videoId}_${e.ts}`));
 
-          folders.forEach((folder) => {
-            if (folder.channelName && folder.channelProfile && !state.channels[folder.channelName]) {
-              state.channels[folder.channelName] = folder.channelProfile;
-            }
-            if (Array.isArray(folder.videos)) {
-              folder.videos.forEach((v) => {
-                if (!videoById.has(v.id)) {
-                  videoById.set(v.id, v);
-                  state.videos.push(v);
-                  restoredVideosCount++;
-                }
-              });
-            }
-            if (folder.metrics && Array.isArray(folder.metrics.events)) {
-              folder.metrics.events.forEach((ev) => {
-                const key = `${ev.type}_${ev.videoId}_${ev.ts}`;
-                if (!existingEventsKeys.has(key)) {
-                  existingEventsKeys.add(key);
-                  state.metricsEvents.push(ev);
-                }
-              });
-            }
+        // 0. Tiché načítanie zdieľaných priečinkov z rovnakého depozitára / domény
+        const repoChanged = await OurTubeRepoSync.loadFromRepositoryFolders();
+        if (repoChanged) restoredVideosCount++;
+
+        const db = await openOurTubeDB();
+        if (db) {
+          const folders = await new Promise((resolve) => {
+            const tx = db.transaction(STORE_FOLDERS, "readonly");
+            const req = tx.objectStore(STORE_FOLDERS).getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => resolve([]);
           });
-          saveChannels();
-          saveVideos();
-          saveMetricsEvents();
+
+          if (folders.length > 0) {
+            const videoById = new Map(state.videos.map((v) => [v.id, v]));
+            const existingEventsKeys = new Set(state.metricsEvents.map((e) => `${e.type}_${e.videoId}_${e.ts}`));
+
+            folders.forEach((folder) => {
+              if (folder.channelName && folder.channelProfile && !state.channels[folder.channelName]) {
+                state.channels[folder.channelName] = folder.channelProfile;
+              }
+              if (Array.isArray(folder.videos)) {
+                folder.videos.forEach((v) => {
+                  if (!videoById.has(v.id)) {
+                    videoById.set(v.id, v);
+                    state.videos.push(v);
+                    restoredVideosCount++;
+                  }
+                });
+              }
+              if (folder.metrics && Array.isArray(folder.metrics.events)) {
+                folder.metrics.events.forEach((ev) => {
+                  const key = `${ev.type}_${ev.videoId}_${ev.ts}`;
+                  if (!existingEventsKeys.has(key)) {
+                    existingEventsKeys.add(key);
+                    state.metricsEvents.push(ev);
+                  }
+                });
+              }
+            });
+            saveJson(CHANNELS_STORAGE_KEY, state.channels);
+            saveJson(VIDEOS_STORAGE_KEY, state.videos);
+            saveJson(METRICS_EVENTS_STORAGE_KEY, state.metricsEvents);
+          }
         }
 
-        // 2. Načítanie uložených binárnych video súborov z IndexedDB (vrátane chunkovaných)
         const videoFiles = await loadAllVideoFilesFromDB();
         videoFiles.forEach((rec) => {
           if (rec && rec.videoId && rec.blob && !sessionObjectUrls.has(rec.videoId)) {
@@ -982,7 +1222,6 @@
 
         if (restoredVideosCount > 0 || videoFiles.length > 0) {
           render();
-          showToast(`Databáza načítaná (${folders.length} priečinkov kanálov, ${videoFiles.length} video súborov).`);
         }
       } catch {}
     }
@@ -1075,7 +1314,6 @@
     function saveMetricsEvents() { saveJson(METRICS_EVENTS_STORAGE_KEY, state.metricsEvents); syncAllChannelFoldersToDB(); }
 
     function saveEverythingBeforeExit() {
-      // Uloženie prihlasovacích údajov aktuálne prihláseného užívateľa pre opätovné prihlásenie po odhlásení
       const loggedIn = getLoggedInChannel();
       if (loggedIn && loggedIn.email) {
         saveCredentialsRecord(loggedIn.name, loggedIn.email, loggedIn.password || "");
@@ -1110,7 +1348,6 @@
 
     function notifyCommentOnVideo(video, commentObj, authorChannel) {
       if (!video || !commentObj) return;
-      // Notifikácia príde majiteľovi videa (alebo sa zobrazí vždy ako demonštrácia, pokiaľ je video na platforme)
       const ownerName = video.channel;
       addNotification({
         type: "comment",
@@ -1126,7 +1363,6 @@
 
     function notifySubscribersNewVideo(video) {
       if (!video || (video.visibility || "public") !== "public") return;
-      // Ak užívateľ odoberá tento kanál, zobrazí sa notifikácia o novom videu
       if (state.subscribedChannels.has(video.channel)) {
         const chRec = state.channels[video.channel];
         addNotification({
@@ -1197,7 +1433,6 @@
           `;
         }
 
-        // Notifikácia o novom videu z odoberaného kanála
         const initials = escapeHtml((n.channelName || "?").slice(0, 2).toUpperCase());
         const avatarHtml = n.channelAvatar
           ? `<img src="${n.channelAvatar}" alt="${escapeHtml(n.channelName)}" />`
@@ -1640,7 +1875,7 @@
 
       if (state.activeBitIndex >= bits.length) state.activeBitIndex = 0;
       const bit = bits[state.activeBitIndex];
-      const videoUrl = sessionObjectUrls.get(bit.id) || null;
+      const videoUrl = OurTubeRepoSync.resolveVideoUrl(bit);
       const isLiked = state.likedIds.has(bit.id);
       const isDisliked = state.dislikedIds.has(bit.id);
       const isSub = state.subscribedChannels.has(bit.channel);
@@ -1952,7 +2187,7 @@
             ];
             folder.videos.slice(0, 6).forEach((v, i) => {
               const isLast = i === Math.min(folder.videos.length, 6) - 1;
-              treeLines.push(`        ${isLast ? "└──" : "├──"} ${v.id}_${sanitizeFolderName(v.title)}.mp4 [${sessionObjectUrls.has(v.id) ? "v IndexedDB" : "metadata"}]`);
+              treeLines.push(`        ${isLast ? "└──" : "├──"} ${v.id}_${sanitizeFolderName(v.title)}.mp4 [${sessionObjectUrls.has(v.id) ? "v IndexedDB" : (v.videoUrl ? "repo URL" : "metadata")}]`);
             });
             if (folder.videos.length > 6) {
               treeLines.push(`        └── ... (+${folder.videos.length - 6} ďalších videí)`);
@@ -2183,18 +2418,7 @@
           try {
             const parsed = JSON.parse(String(reader.result || "{}"));
             if (!parsed.channelName) throw new Error("Invalid");
-            state.channels[parsed.channelName] = parsed.channelProfile || ensureChannelRecord(parsed.channelName);
-            if (Array.isArray(parsed.videos)) {
-              const existingIds = new Set(state.videos.map((v) => v.id));
-              parsed.videos.forEach((v) => { if (!existingIds.has(v.id)) state.videos.push(v); });
-            }
-            if (parsed.metrics && Array.isArray(parsed.metrics.events)) {
-              const keys = new Set(state.metricsEvents.map((ev) => `${ev.type}_${ev.videoId}_${ev.ts}`));
-              parsed.metrics.events.forEach((ev) => {
-                const k = `${ev.type}_${ev.videoId}_${ev.ts}`;
-                if (!keys.has(k)) state.metricsEvents.push(ev);
-              });
-            }
+            OurTubeRepoSync.mergeFolderPayload(parsed);
             saveChannels(); saveVideos(); saveMetricsEvents();
             await syncAllChannelFoldersToDB();
             showToast(`Priečinok kanála "${parsed.channelName}" bol importovaný.`);
@@ -2586,7 +2810,6 @@
           </form>
         `;
         document.getElementById("logoutChannelBtn").addEventListener("click", () => {
-          // Pred odhlásením uložíme prihlasovacie údaje pre budúce opätovné prihlásenie
           saveCredentialsRecord(loggedIn.name, loggedIn.email, loggedIn.password || "");
           state.currentUserEmail = null;
           saveCurrentUser();
@@ -2702,7 +2925,7 @@
 
     /* ================= WATCH PAGE & VLASTNÝ PREHRÁVAČ ================= */
     function renderWatchPage(video) {
-      const videoUrl = sessionObjectUrls.get(video.id) || null;
+      const videoUrl = OurTubeRepoSync.resolveVideoUrl(video);
       const isLiked = state.likedIds.has(video.id);
       const isDisliked = state.dislikedIds.has(video.id);
       const isSub = state.subscribedChannels.has(video.channel);
@@ -3033,7 +3256,6 @@
       });
     }
 
-    // Globálne klávesové skratky pre prehrávač (šípky vľavo/vpravo o 5 s, medzerník Play/Pause)
     document.addEventListener("keydown", (e) => {
       if (!state.activeVideoId || state.studioMode) return;
       const tag = (document.activeElement?.tagName || "").toLowerCase();
@@ -3101,7 +3323,6 @@
     document.getElementById("voiceSearchBtn").addEventListener("click", () => showToast("Hlasové vyhľadávanie je pripravené."));
     document.getElementById("resetFiltersBtn").addEventListener("click", resetFilters);
 
-    /* Upload + uloženie do priečinka kanála v IndexedDB (chunked pre ľubovoľnú veľkosť) + notifikácia pre odberateľov */
     let pendingUploadThumbDataUrl = "";
     let pendingDetectedDuration = "0:00";
     const videoFileInput = document.getElementById("videoFileInput");
@@ -3185,7 +3406,6 @@
       showToast(`Video bolo uložené do priečinka /${sanitizeFolderName(channel)}.`);
     });
 
-    /* Interakcie v paneli notifikácií (odpovedať, ignorovať, otvoriť video) */
     document.getElementById("notifList").addEventListener("click", (e) => {
       const openVidBtn = e.target.closest("[data-notif-open-video]");
       if (openVidBtn) {

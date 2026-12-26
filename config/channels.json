@@ -1,0 +1,16 @@
+{
+  "channels": [
+    {
+      "id": "kanal-a",
+      "name": "Kanál A",
+      "metricsPath": "metrics/kanal-a/latest.json",
+      "videosManifestPath": "videos/kanal-a/manifest.json"
+    },
+    {
+      "id": "kanal-b",
+      "name": "Kanál B",
+      "metricsPath": "metrics/kanal-b/latest.json",
+      "videosManifestPath": "videos/kanal-b/manifest.json"
+    }
+  ]
+}

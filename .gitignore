@@ -1,0 +1,18 @@
+# Lokálne tajomstvá a prostredie
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+
+# Systémové / editorové súbory
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Ak nechcete verzovať veľké videá priamo v Gite
+videos/**/*.mp4
+videos/**/*.mov
+!videos/**/manifest.json

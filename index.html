@@ -695,7 +695,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    /* ================= KONŠTANTY A DATABÁZA (IndexedDB + PRIEČINKY KANÁLOV + CHUNKED VIDEO STORAGE) ================= */
+    /* ================= KONŠTANTY A DATABÁZA (ŠTRUKTÚRA ourtubesk/sk: config/, metrics/<kanal>/latest.json, videos/<kanal>/) ================= */
     const VIDEOS_STORAGE_KEY = "ourtube_videos_v3";
     const CHANNELS_STORAGE_KEY = "ourtube_channels_v1";
     const CURRENT_USER_STORAGE_KEY = "ourtube_current_user_v1";
@@ -711,16 +711,20 @@
     const STORE_FOLDERS = "channelFolders";
     const STORE_VIDEO_FILES = "videoFiles";
     const STORE_VIDEO_CHUNKS = "videoChunks";
-    const CHUNK_SIZE_BYTES = 16 * 1024 * 1024; // 16 MB chunky pre uloženie videí ľubovoľnej veľkosti
+    const CHUNK_SIZE_BYTES = 16 * 1024 * 1024;
     const sessionObjectUrls = new Map();
     let dbPromise = null;
 
+    /* Pomocník na normalizáciu názvu priečinka podľa štruktúry (napr. "Kanál A" -> "kanal-a") */
     function sanitizeFolderName(name = "") {
       const cleaned = String(name)
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
         .trim()
-        .replace(/[\\/:*?"<>|]+/g, "_")
-        .replace(/\s+/g, "_");
-      return cleaned || "Neznamy_kanal";
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      return cleaned || "kanal-a";
     }
 
     function openOurTubeDB() {
@@ -750,7 +754,6 @@
       return dbPromise;
     }
 
-    /* Uloženie ľubovoľne veľkého videa ako rozdelené chunky do IndexedDB */
     async function saveVideoFileToDB(videoId, channelName, file) {
       if (!file) return;
       try {
@@ -895,6 +898,9 @@
         channelProfile: safeProfile,
         videos: chVideos,
         metrics: {
+          channel: channelName,
+          folderName,
+          updatedAt: new Date().toISOString(),
           totalViews: chVideos.reduce((s, v) => s + (v.views || 0), 0),
           totalWatchSeconds: chMetrics.filter((e) => e.type === "watch_sec").length,
           totalLikes: chMetrics.filter((e) => e.type === "like").length,
@@ -905,19 +911,26 @@
       };
     }
 
-    /* ================= TICHÁ REPOZITÁROVÁ / PRIEČINKOVÁ SYNCHRONIZÁCIA (BEZ UI ZÁSAHOV) ================= */
+    /* ================= ŠTRUKTÚRA REPOZITÁRA: config/channels.json, metrics/<kanal>/latest.json, videos/<kanal>/ ================= */
     const OurTubeRepoSync = {
-      manifestPaths: [
+      configPaths: [
+        "./config/channels.json",
+        "../config/channels.json",
         "./data/manifest.json",
-        "./channels/index.json",
-        "./ourtube-data/manifest.json"
+        "./channels/index.json"
+      ],
+      metricsBaseDirs: [
+        "./metrics",
+        "../metrics"
+      ],
+      videosBaseDirs: [
+        "./videos",
+        "../videos"
       ],
       channelBaseDirs: [
         "./channels",
-        "./data/channels",
-        "./ourtube-data/channels"
+        "./data/channels"
       ],
-      remoteUrlsCache: new Map(),
 
       getConfig() {
         const meta = document.querySelector('meta[name="ourtube-repo-config"]');
@@ -930,7 +943,13 @@
           if (overrideRaw) parsed = { ...parsed, ...JSON.parse(overrideRaw) };
         } catch {}
         return {
-          manifestUrl: parsed.manifestUrl || "",
+          configUrl: parsed.configUrl || "",
+          metricsDirs: Array.isArray(parsed.metricsDirs) && parsed.metricsDirs.length
+            ? parsed.metricsDirs
+            : this.metricsBaseDirs,
+          videosDirs: Array.isArray(parsed.videosDirs) && parsed.videosDirs.length
+            ? parsed.videosDirs
+            : this.videosBaseDirs,
           channelDirs: Array.isArray(parsed.channelDirs) && parsed.channelDirs.length
             ? parsed.channelDirs
             : this.channelBaseDirs,
@@ -947,20 +966,65 @@
         if (video.repoVideoPath && typeof video.repoVideoPath === "string") {
           return video.repoVideoPath;
         }
+        const folderSlug = video.folderName || sanitizeFolderName(video.channel || "");
+        if (video.videoFile && folderSlug) {
+          return `./videos/${folderSlug}/${video.videoFile}`;
+        }
         return null;
+      },
+
+      mergeChannelConfigItem(item) {
+        if (!item || typeof item !== "object") return false;
+        let changed = false;
+        const chName = item.name || item.channelName || item.title;
+        if (!chName) return false;
+        const slug = item.slug || item.folderName || sanitizeFolderName(chName);
+        const existing = state.channels[chName];
+        if (!existing) {
+          state.channels[chName] = {
+            name: chName,
+            folderName: slug,
+            email: "",
+            password: "",
+            avatarDataUrl: item.avatarDataUrl || item.avatar || "",
+            bannerDataUrl: item.bannerDataUrl || item.banner || "",
+            description: item.description || "",
+            baseSubscribers: item.baseSubscribers || item.subscribers || 0,
+            socialLinks: Array.isArray(item.socialLinks) ? item.socialLinks : [],
+            playlists: Array.isArray(item.playlists) ? item.playlists : [],
+            communityPosts: Array.isArray(item.communityPosts) ? item.communityPosts : []
+          };
+          changed = true;
+        } else {
+          existing.folderName = slug;
+          if (!existing.avatarDataUrl && (item.avatarDataUrl || item.avatar)) {
+            existing.avatarDataUrl = item.avatarDataUrl || item.avatar;
+            changed = true;
+          }
+          if (!existing.bannerDataUrl && (item.bannerDataUrl || item.banner)) {
+            existing.bannerDataUrl = item.bannerDataUrl || item.banner;
+            changed = true;
+          }
+          if (!existing.description && item.description) {
+            existing.description = item.description;
+            changed = true;
+          }
+        }
+        return changed;
       },
 
       mergeFolderPayload(folder, metricsOverride) {
         if (!folder || typeof folder !== "object") return false;
         let changed = false;
         const chName = folder.channelName || (folder.channelProfile && folder.channelProfile.name);
+        const slug = folder.folderName || sanitizeFolderName(chName || "");
         if (chName) {
           const existing = state.channels[chName];
           const incoming = folder.channelProfile || {};
           if (!existing) {
             state.channels[chName] = {
               name: chName,
-              folderName: folder.folderName || sanitizeFolderName(chName),
+              folderName: slug,
               email: "",
               password: "",
               avatarDataUrl: incoming.avatarDataUrl || "",
@@ -973,6 +1037,7 @@
             };
             changed = true;
           } else {
+            existing.folderName = slug;
             if (!existing.avatarDataUrl && incoming.avatarDataUrl) { existing.avatarDataUrl = incoming.avatarDataUrl; changed = true; }
             if (!existing.bannerDataUrl && incoming.bannerDataUrl) { existing.bannerDataUrl = incoming.bannerDataUrl; changed = true; }
             if (!existing.description && incoming.description) { existing.description = incoming.description; changed = true; }
@@ -983,13 +1048,16 @@
         const videosList = Array.isArray(folder.videos) ? folder.videos : [];
         videosList.forEach((v) => {
           if (!v || !v.id) return;
-          const folderPrefix = folder.folderName ? `./channels/${folder.folderName}` : "";
+          const vFolder = v.folderName || slug;
+          const defaultVideoPath = v.videoFile && vFolder ? `./videos/${vFolder}/${v.videoFile}` : "";
+          const defaultThumbPath = v.thumbFile && vFolder ? `./videos/${vFolder}/${v.thumbFile}` : "";
           const normalized = {
             ...v,
             channel: v.channel || chName || "Neznámy kanál",
+            folderName: vFolder,
             visibility: v.visibility || "public",
-            videoUrl: v.videoUrl || (v.videoFile && folderPrefix ? `${folderPrefix}/${v.videoFile}` : ""),
-            thumbnailDataUrl: v.thumbnailDataUrl || (v.thumbFile && folderPrefix ? `${folderPrefix}/${v.thumbFile}` : "")
+            videoUrl: v.videoUrl || defaultVideoPath,
+            thumbnailDataUrl: v.thumbnailDataUrl || defaultThumbPath
           };
           if (!videoById.has(v.id)) {
             videoById.set(v.id, normalized);
@@ -997,6 +1065,7 @@
             changed = true;
           } else {
             const cur = videoById.get(v.id);
+            cur.folderName = vFolder;
             if (!cur.videoUrl && normalized.videoUrl) cur.videoUrl = normalized.videoUrl;
             if (!cur.thumbnailDataUrl && normalized.thumbnailDataUrl) cur.thumbnailDataUrl = normalized.thumbnailDataUrl;
             if ((normalized.views || 0) > (cur.views || 0)) { cur.views = normalized.views; changed = true; }
@@ -1032,47 +1101,88 @@
       async loadFromRepositoryFolders() {
         const cfg = this.getConfig();
         let anyChanged = false;
-        const candidateManifests = cfg.manifestUrl
-          ? [cfg.manifestUrl, ...this.manifestPaths]
-          : this.manifestPaths;
+        const candidateConfigs = cfg.configUrl
+          ? [cfg.configUrl, ...this.configPaths]
+          : this.configPaths;
 
-        let folderNames = [];
-        for (const mUrl of candidateManifests) {
-          const manifest = await this.fetchJsonQuiet(mUrl);
-          if (manifest) {
-            if (Array.isArray(manifest.channels)) {
-              folderNames = manifest.channels.map((c) => typeof c === "string" ? c : (c.folderName || c.name)).filter(Boolean);
+        let channelEntries = [];
+        for (const cUrl of candidateConfigs) {
+          const data = await this.fetchJsonQuiet(cUrl);
+          if (data) {
+            if (Array.isArray(data)) {
+              channelEntries = data;
+            } else if (Array.isArray(data.channels)) {
+              channelEntries = data.channels;
             }
-            if (Array.isArray(manifest.folders)) {
-              const directFolders = await Promise.all(manifest.folders.map((fUrl) => this.fetchJsonQuiet(fUrl)));
-              directFolders.forEach((f) => { if (this.mergeFolderPayload(f)) anyChanged = true; });
-            }
+            channelEntries.forEach((entry) => {
+              if (typeof entry === "object" && entry !== null) {
+                if (this.mergeChannelConfigItem(entry)) anyChanged = true;
+              }
+            });
             break;
           }
         }
 
-        if (folderNames.length === 0) {
+        let folderSlugs = channelEntries
+          .map((c) => typeof c === "string" ? sanitizeFolderName(c) : sanitizeFolderName(c.slug || c.folderName || c.name || ""))
+          .filter(Boolean);
+
+        if (folderSlugs.length === 0) {
           const localFolders = loadJson(FOLDERS_STORAGE_KEY, {});
-          folderNames = Object.keys(localFolders);
+          folderSlugs = Object.keys(localFolders).map((k) => sanitizeFolderName(k));
         }
 
-        for (const folderName of folderNames) {
-          const safe = sanitizeFolderName(folderName);
+        if (folderSlugs.length === 0) {
+          folderSlugs = ["kanal-a"];
+        }
+
+        for (const slug of folderSlugs) {
+          let latestMetrics = null;
+          for (const mDir of cfg.metricsDirs) {
+            const mJson = await this.fetchJsonQuiet(`${mDir}/${slug}/latest.json`);
+            if (mJson) {
+              latestMetrics = mJson;
+              break;
+            }
+          }
+
+          let videosList = [];
+          for (const vDir of cfg.videosDirs) {
+            const vManifest = await this.fetchJsonQuiet(`${vDir}/${slug}/index.json`) || await this.fetchJsonQuiet(`${vDir}/${slug}/videos.json`);
+            if (vManifest) {
+              videosList = Array.isArray(vManifest) ? vManifest : (Array.isArray(vManifest.videos) ? vManifest.videos : []);
+              break;
+            }
+          }
+
+          if (latestMetrics || videosList.length > 0) {
+            const chRec = Object.values(state.channels).find((c) => sanitizeFolderName(c.name) === slug);
+            const chName = (latestMetrics && latestMetrics.channel) || (chRec && chRec.name) || slug;
+            const payload = {
+              folderName: slug,
+              channelName: chName,
+              channelProfile: chRec || null,
+              videos: videosList,
+              metrics: latestMetrics
+            };
+            if (this.mergeFolderPayload(payload, latestMetrics)) anyChanged = true;
+          }
+
           for (const baseDir of cfg.channelDirs) {
             const [chData, vidsData, metricsData, bundleData] = await Promise.all([
-              this.fetchJsonQuiet(`${baseDir}/${safe}/channel.json`),
-              this.fetchJsonQuiet(`${baseDir}/${safe}/videos.json`),
-              this.fetchJsonQuiet(`${baseDir}/${safe}/metrics.json`),
-              this.fetchJsonQuiet(`${baseDir}/${safe}/folder.json`)
+              this.fetchJsonQuiet(`${baseDir}/${slug}/channel.json`),
+              this.fetchJsonQuiet(`${baseDir}/${slug}/videos.json`),
+              this.fetchJsonQuiet(`${baseDir}/${slug}/metrics.json`),
+              this.fetchJsonQuiet(`${baseDir}/${slug}/folder.json`)
             ]);
             if (bundleData && this.mergeFolderPayload(bundleData)) { anyChanged = true; break; }
             if (chData || vidsData || metricsData) {
               const payload = {
-                folderName: safe,
-                channelName: (chData && chData.name) || folderName,
+                folderName: slug,
+                channelName: (chData && chData.name) || slug,
                 channelProfile: chData || null,
                 videos: Array.isArray(vidsData) ? vidsData : (vidsData && vidsData.videos) || [],
-                metrics: metricsData || null
+                metrics: metricsData || latestMetrics || null
               };
               if (this.mergeFolderPayload(payload)) anyChanged = true;
               break;
@@ -1092,12 +1202,21 @@
         const cfg = this.getConfig().github;
         if (!cfg || !cfg.owner || !cfg.repo || !cfg.token) return false;
         const branch = cfg.branch || "main";
-        const basePath = (cfg.basePath || "channels").replace(/^\/+|\/+$/g, "");
+        const rootPrefix = (cfg.basePath || "ourtubesk/sk").replace(/^\/+|\/+$/g, "");
         const folderObj = buildChannelFolderObject(channelName);
+        const slug = folderObj.folderName;
+
+        const allChannelsList = Object.values(state.channels).map((c) => ({
+          name: c.name,
+          slug: c.folderName || sanitizeFolderName(c.name),
+          description: c.description || "",
+          baseSubscribers: getSubscriberCount(c.name)
+        }));
+
         const files = [
-          { path: `${basePath}/${folderObj.folderName}/channel.json`, content: JSON.stringify(folderObj.channelProfile || {}, null, 2) },
-          { path: `${basePath}/${folderObj.folderName}/videos.json`, content: JSON.stringify(folderObj.videos || [], null, 2) },
-          { path: `${basePath}/${folderObj.folderName}/metrics.json`, content: JSON.stringify(folderObj.metrics || {}, null, 2) }
+          { path: `${rootPrefix}/config/channels.json`, content: JSON.stringify({ channels: allChannelsList }, null, 2) },
+          { path: `${rootPrefix}/metrics/${slug}/latest.json`, content: JSON.stringify(folderObj.metrics || {}, null, 2) },
+          { path: `${rootPrefix}/videos/${slug}/index.json`, content: JSON.stringify({ channel: folderObj.channelName, slug, videos: folderObj.videos || [] }, null, 2) }
         ];
 
         for (const f of files) {
@@ -1122,7 +1241,7 @@
               "Content-Type": "application/json"
             },
             body: JSON.stringify({
-              message: `sync(${folderObj.folderName}): update ${f.path.split("/").pop()}`,
+              message: `sync(${slug}): update ${f.path.split("/").pop()}`,
               content: encoded,
               branch,
               ...(sha ? { sha } : {})
@@ -1167,7 +1286,6 @@
       try {
         let restoredVideosCount = 0;
 
-        // 0. Tiché načítanie zdieľaných priečinkov z rovnakého depozitára / domény
         const repoChanged = await OurTubeRepoSync.loadFromRepositoryFolders();
         if (repoChanged) restoredVideosCount++;
 
@@ -1331,7 +1449,7 @@
     window.addEventListener("beforeunload", saveEverythingBeforeExit);
     window.addEventListener("pagehide", saveEverythingBeforeExit);
 
-    /* ================= NOTIFIKÁCIE (KOMENTÁRE A NOVÉ VIDEÁ Z ODBEROV) ================= */
+    /* ================= NOTIFIKÁCIE ================= */
     function addNotification(notif) {
       const item = {
         id: "notif_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7),
@@ -2155,7 +2273,7 @@
       if (allChannelNames.length === 0) {
         return `
           <div class="studio-card">
-            <h3>Priečinky kanálov (Databáza)</h3>
+            <h3>Priečinky kanálov (Štruktúra ourtubesk/sk)</h3>
             <div class="video-meta">Zatiaľ nebol vytvorený žiadny kanál ani priečinok. Nahrajte video alebo vytvorte kanál.</div>
           </div>
         `;
@@ -2164,8 +2282,8 @@
       return `
         <div class="studio-header-row">
           <div>
-            <h1 style="font-size:1.45rem; font-weight:800;">Priečinky kanálov (Databáza)</h1>
-            <div class="video-meta">Každý kanál má vlastný priečinok v IndexedDB (chunked pre veľké súbory) + localStorage.</div>
+            <h1 style="font-size:1.45rem; font-weight:800;">Priečinky kanálov (ourtubesk/sk)</h1>
+            <div class="video-meta">Štruktúra: config/channels.json · metrics/&lt;kanal&gt;/latest.json · videos/&lt;kanal&gt;/ + IndexedDB.</div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn-primary btn-sm" id="syncFoldersNowBtn">💾 Uložiť všetko do databázy</button>
@@ -2179,11 +2297,12 @@
         <div class="studio-dashboard-grid">
           ${allChannelNames.map((chName) => {
             const folder = buildChannelFolderObject(chName);
+            const slug = folder.folderName;
             const treeLines = [
-              `/${folder.folderName}/`,
-              `  ├── channel.json  (${folder.channelName})`,
-              `  ├── metrics.json  (zhliadnutia: ${folder.metrics.totalViews}, čas: ${folder.metrics.totalWatchSeconds} s, odberatelia: ${folder.metrics.totalSubscribers})`,
-              `  └── videos/ (${folder.videos.length})`
+              `ourtubesk/sk/ (${folder.channelName})`,
+              `  ├── config/channels.json`,
+              `  ├── metrics/${slug}/latest.json  (zhliadnutia: ${folder.metrics.totalViews}, čas: ${folder.metrics.totalWatchSeconds} s, odberatelia: ${folder.metrics.totalSubscribers})`,
+              `  └── videos/${slug}/ (${folder.videos.length})`
             ];
             folder.videos.slice(0, 6).forEach((v, i) => {
               const isLast = i === Math.min(folder.videos.length, 6) - 1;
@@ -2195,7 +2314,7 @@
             return `
               <div class="studio-card">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                  <h3>📁 ${escapeHtml(folder.folderName)}</h3>
+                  <h3>📁 ${escapeHtml(slug)}</h3>
                   <span class="video-meta">Upravené: ${new Date(folder.updatedAt).toLocaleTimeString("sk-SK")}</span>
                 </div>
                 <div class="folder-tree">${escapeHtml(treeLines.join("\n"))}</div>
@@ -2512,6 +2631,7 @@
       const subCount = getSubscriberCount(channelName);
       const isSub = state.subscribedChannels.has(channelName);
       const activeTab = state.activeChannelTab || "home";
+      const slug = sanitizeFolderName(ch.name);
 
       const avatarHtml = ch.avatarDataUrl ? `<img src="${ch.avatarDataUrl}" alt="${escapeHtml(ch.name)}" />` : escapeHtml(ch.name.slice(0, 2).toUpperCase());
       const bannerHtml = ch.bannerDataUrl ? `<img src="${ch.bannerDataUrl}" alt="Banner kanála ${escapeHtml(ch.name)}" />` : "";
@@ -2636,7 +2756,7 @@
         <div class="channel-page">
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <button type="button" class="btn-secondary btn-sm" id="channelBackBtn">← Späť na nástenku</button>
-            <span class="video-meta">${canEdit ? "Váš kanál · Priečinok: /" + sanitizeFolderName(ch.name) : "Verejný profil kanála"}</span>
+            <span class="video-meta">${canEdit ? "Váš kanál · Priečinok: videos/" + slug + "/ · metrics/" + slug + "/latest.json" : "Verejný profil kanála"}</span>
           </div>
 
           <div class="channel-banner-box">
@@ -2790,7 +2910,7 @@
       }));
     }
 
-    /* ================= ÚČET A KANÁL (S ULOŽENÝMI PRIHLASOVACÍMI ÚDAJMI) ================= */
+    /* ================= ÚČET A KANÁL ================= */
     function openAuthModal(mode = "create") {
       authChannelModal.classList.add("open");
       const loggedIn = getLoggedInChannel();
@@ -3227,8 +3347,7 @@
         renderWatchPage(video);
       });
       document.getElementById("watchSaveBtn").addEventListener("click", () => {
-        if (state.watchLaterIds.has(video.id)) state.watchLaterIds.delete(video.id);
-        else state.watchLaterIds.add(video.id);
+        if (state.watchLaterIds.has(video.id)) state.watchLaterIds.delete(video.id); else state.watchLaterIds.add(video.id);
         saveUserPrefs();
         renderWatchPage(video);
       });
@@ -3382,7 +3501,9 @@
       if (!title || !channel) return;
 
       ensureChannelRecord(channel);
+      const slug = sanitizeFolderName(channel);
       const videoId = "vid_" + Date.now();
+      const videoFileName = file ? (file.name || `${videoId}.mp4`) : "";
       if (file) {
         sessionObjectUrls.set(videoId, URL.createObjectURL(file));
         showToast("Ukladám video súbor do databázy...");
@@ -3391,7 +3512,10 @@
 
       const duration = file ? pendingDetectedDuration : (type === "bit" ? "0:45" : "0:00");
       const newVideo = {
-        id: videoId, title, channel, folderName: sanitizeFolderName(channel), type, visibility,
+        id: videoId, title, channel, folderName: slug,
+        videoFile: videoFileName,
+        videoUrl: videoFileName ? `./videos/${slug}/${videoFileName}` : "",
+        type, visibility,
         thumbnailDataUrl: pendingUploadThumbDataUrl || "",
         category, description, duration,
         fileSize: file ? file.size : 0,
@@ -3403,7 +3527,7 @@
       notifySubscribersNewVideo(newVideo);
       closeUploadModal();
       render();
-      showToast(`Video bolo uložené do priečinka /${sanitizeFolderName(channel)}.`);
+      showToast(`Video bolo uložené do priečinka videos/${slug}/.`);
     });
 
     document.getElementById("notifList").addEventListener("click", (e) => {
